@@ -1,4 +1,4 @@
-const CACHE = "duxi-v17";
+const CACHE = "duxi-v18";
 const ASSETS = ["./", "./index.html", "./diary.html", "./朋友圈.html", "./album.html", "./chat.html", "./wx.html", "./camera.html", "./weather.html", "./calendar.html", "./calc.html", "./store.html", "./sleep.html", "./settings.html", "./friend.html", "./contacts.html", "./sms.html", "./anniversary.html", "./notes.html", "./browser.html", "./outside.html", "./manifest.json", "./icon-180.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
