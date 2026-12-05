@@ -378,7 +378,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
     {id:'calendar',n:'日程',ch:'历',c:'c8',h:'calendar.html'},
     {id:'calc',n:'计算机',ch:'算',c:'c11',h:'calc.html'},
     {id:'book',n:'好账簿',ch:'账',c:'c9',h:'',soon:'好账簿还在做'},
-    {id:'sleep',n:'睡前打卡',ch:'睡',c:'c10',h:'',soon:'睡前打卡还在做'},
+    {id:'sleep',n:'sleep',ch:'睡',c:'c10',h:'sleep.html'},
     {id:'store',n:'软件商店',ch:'店',c:'c6',h:'store.html'},
     {id:'contacts',n:'联系人',ch:'联',c:'c1',h:'contacts.html'},
     {id:'sms',n:'短信',ch:'信',c:'c3',h:'sms.html'},
@@ -395,6 +395,22 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   function hidden(){try{var h=JSON.parse(localStorage.getItem('du_hidden')||'[]');return Array.isArray(h)?h:[];}catch(e){return [];}}
   function saveOrder(o){try{localStorage.setItem('du_order',JSON.stringify(o));}catch(e){}}
   function setHidden(h){try{localStorage.setItem('du_hidden',JSON.stringify(h));}catch(e){}}
+  /* 如果以前不小心把还没上线的图标删过，这里自动捞回来 */
+  (function(){
+    try{
+      var h=JSON.parse(localStorage.getItem('du_hidden')||'[]');
+      if(Array.isArray(h)&&h.length){
+        var keep=h.filter(function(id){return id!=='sleep'&&id!=='book';});
+        if(keep.length!==h.length)localStorage.setItem('du_hidden',JSON.stringify(keep));
+      }
+      var o=JSON.parse(localStorage.getItem('du_order')||'null');
+      if(Array.isArray(o)&&o.length){
+        var ids=APPS.map(function(a){return a.id;});
+        var miss=ids.filter(function(i){return o.indexOf(i)<0;});
+        if(miss.length){localStorage.setItem('du_order',JSON.stringify(o.concat(miss)));}
+      }
+    }catch(e){}
+  })();
   function byId(id){for(var i=0;i<APPS.length;i++)if(APPS[i].id===id)return APPS[i];return null;}
 
   var editing=false;
