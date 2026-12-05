@@ -92,6 +92,10 @@ nav div i{display:block;font-size:18px;font-style:normal;margin-bottom:3px}
 .toast.on{opacity:1}
 body.embed header{display:none!important}
 body.embed .wrap{padding-top:8px}
+/* 嵌在微信里时，把底部导航和加号都抬高，免得贴边/被遮住点不到 */
+body.embed .fab{bottom:calc(96px + env(safe-area-inset-bottom))}
+body.embed #justText{bottom:calc(96px + env(safe-area-inset-bottom))}
+body.embed nav{bottom:0;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
 
 body{background:#fff}
 #detail,#compose{background:#fff}
@@ -197,6 +201,7 @@ header .brand small{color:#9a9a9a}
 
 
 <div class="fab" id="fab">＋</div>
+<button type="button" id="justText" style="position:fixed;right:66px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:61;height:46px;padding:0 14px;border:none;border-radius:23px;background:#fff;color:#07a15a;font-size:13px;font-family:inherit;border:1px solid #bfe9cf;box-shadow:0 4px 12px rgba(0,0,0,.08)">只写字</button>
 <div class="mask2" id="mask2"></div>
 <div class="acts" id="acts">
   <div class="a" id="actCam">拍摄</div>
@@ -231,6 +236,7 @@ function show(v){VIEW=v;
   ['feed','detail','compose'].forEach(function(x){var el=$(x);if(!el)return;el.style.display=(x===v)?'block':'none';});
   var hd=$('hdr');if(hd)hd.style.display=(v==='feed')?'block':'none';
   var fab=document.querySelector('.fab');if(fab)fab.style.display=(v==='feed')?'flex':'none';
+  var jt=document.getElementById('justText');if(jt)jt.style.display=(v==='feed')?'block':'none';
   window.scrollTo(0,0);}
 function setNav(t){document.querySelectorAll('nav div').forEach(d=>d.classList.toggle('on',d.dataset.tab===t));}
 
@@ -270,9 +276,10 @@ async function doLogin(){
   }catch(e){PIN='';drawPin();toast(e.message||'连不上');}
 }
 function enter(){
-  $('login').style.display='none';$('nav').style.display='flex';
-  $('who').textContent=ENC[ME.id]||ME.nickname||ME.id;
-  $('who').onclick=()=>{if(confirm('要换个身份吗？（会清掉记住的密码）')){try{localStorage.removeItem('diary_pin');}catch(e){}location.reload();}};
+  try{$('login').style.display='none';}catch(e){}
+  try{$('nav').style.display='flex';}catch(e){}
+  var w=$('who');if(w){w.textContent=ENC[ME.id]||ME.nickname||ME.id;
+    w.onclick=()=>{if(confirm('要换个身份吗？（会清掉记住的密码）')){try{localStorage.removeItem('diary_pin');}catch(e){}location.reload();}};}
   show('feed');loadFeed();
 }
 
@@ -457,15 +464,23 @@ $('onlyme').onclick=function(){this.classList.toggle('on');};
 $('fresh').onclick=async function(){await loadFeed(true);toast('刷新了');};
 var _nav=$('nav');if(_nav)_nav.addEventListener('click',e=>{const d=e.target.closest('div[data-tab]');if(!d)return;
   setNav(d.dataset.tab);if(d.dataset.tab==='feed'){show('feed');renderFeed();}else show('compose');});
+var _jt=document.getElementById('justText');if(_jt)_jt.onclick=composeOpen;
 
 (function boot(){
-  var u=null;try{u=sessionStorage.getItem('du_uid');}catch(e){}
-  var lg=document.getElementById('login');if(lg)lg.style.display='none';
-  if(!u)u='user_晞晞';
-  fetch(SB_URL+'/rest/v1/diary_users?select=id,nickname&id=eq.'+encodeURIComponent(u),{headers:H})
-    .then(function(r){return r.json();})
-    .then(function(a){ME=(Array.isArray(a)&&a.length)?a[0]:{id:u,nickname:''};enter();})
-    .catch(function(){ME={id:u,nickname:''};enter();});
+  try{
+    var u=null;try{u=sessionStorage.getItem('du_uid');}catch(e){}
+    var lg=document.getElementById('login');if(lg)lg.style.display='none';
+    if(!u)u='user_晞晞';
+    fetch(SB_URL+'/rest/v1/diary_users?select=id,nickname&id=eq.'+encodeURIComponent(u),{headers:H})
+      .then(function(r){return r.json();})
+      .then(function(a){ME=(Array.isArray(a)&&a.length)?a[0]:{id:u,nickname:''};enter();})
+      .catch(function(){ME={id:u,nickname:''};enter();});
+  }catch(e){
+    /* 启动这一步无论怎样都要把页面放出来，不能停在空白/盖住加号 */
+    try{var lg2=document.getElementById('login');if(lg2)lg2.style.display='none';var nv=document.getElementById('nav');if(nv)nv.style.display='flex';show('feed');}catch(e2){}
+    if(!ME)ME={id:'user_晞晞',nickname:''};
+    loadFeed();
+  }
 })();
 </script>
 
@@ -498,7 +513,9 @@ var _nav=$('nav');if(_nav)_nav.addEventListener('click',e=>{const d=e.target.clo
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
 
 /* ---------- 拍照 / 相册 / 长按只发文字 ---------- */
-function acts(on){var a=document.getElementById('acts'),k=document.getElementById('mask2');if(!a)return;a.classList.toggle('on',on);k.classList.toggle('on',on);}
+function acts(on){var a=document.getElementById('acts'),k=document.getElementById('mask2');if(!a)return;a.classList.toggle('on',on);if(k)k.classList.toggle('on',on);}
+/* 兜底：不管哪一层把加号盖住了，写字的入口永远在 */
+function composeOpen(){acts(false);show('compose');}
 document.getElementById('actCancel').onclick=function(){acts(false);};
 document.getElementById('mask2').onclick=function(){acts(false);};
 document.getElementById('actCam').onclick=function(){acts(false);document.getElementById('camIn').click();};
@@ -518,9 +535,12 @@ document.getElementById('galIn').onchange=async function(){
 (function(){
   var fab=document.getElementById('fab');if(!fab)return;
   var t=null,long=false;
-  fab.addEventListener('pointerdown',function(){long=false;t=setTimeout(function(){long=true;acts(false);show('compose');},550);});
-  fab.addEventListener('pointerup',function(){clearTimeout(t);if(!long)acts(true);});
+  /* 只管点击。长按=直接写字，由下面的长按判断处理，pointerup 不再误触菜单 */
+  fab.addEventListener('click',function(){if(long){long=false;return;}acts(true);});
+  fab.addEventListener('pointerdown',function(){long=false;t=setTimeout(function(){long=true;acts(false);show('compose');try{document.getElementById('mText').focus();}catch(e){}},520);});
+  fab.addEventListener('pointerup',function(){clearTimeout(t);});
   fab.addEventListener('pointercancel',function(){clearTimeout(t);});
+  fab.addEventListener('pointerleave',function(){clearTimeout(t);});
 })();
 
 /* ---------- 封面 ---------- */
