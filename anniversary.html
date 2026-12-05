@@ -1,56 +1,377 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>纪念日</title><meta name="theme-color" content="#fffafc">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>倒数日</title><meta name="theme-color" content="#3f8fd6">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(circle at 12% 8%,#ffe9f2 0%,transparent 45%),#fffafc;font-family:-apple-system,"PingFang SC",sans-serif;color:#333}
-.wrap{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 90px}
-.top{display:flex;align-items:center;gap:10px;margin-bottom:16px}
-.top a{width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid #f2dde5;color:#b08a99;text-decoration:none;display:flex;align-items:center;justify-content:center}
-.top b{font-size:16px;margin-right:auto}
-.big{background:linear-gradient(150deg,#ffd6e4,#efd9ff);border-radius:16px;padding:18px;color:#8a4a63;margin-bottom:14px}
-.big small{font-size:12px;opacity:.8}
-.big b{display:block;font-size:34px;font-weight:300;margin-top:6px}
-.row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:13px 14px;margin-bottom:8px;border:1px solid #f7e7ee}
-.row b{font-size:14.5px}
-.row small{display:block;color:#a9a9a9;font-size:11.5px;margin-top:3px}
-.row .r{margin-left:auto;color:#b5657f;font-size:13px}
-.add{position:fixed;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;background:#b5657f;color:#fff;font-size:26px;border:none}
-</style></head><body><div class="wrap">
-<div class="top"><a href="index.html">‹</a><b>纪念日</b></div>
-<div class="big"><small id="bn">最近的一个</small><b id="bd">—</b></div>
-<div id="list"></div>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:#eceef1;font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:#222;overflow:hidden}
+.page{position:fixed;inset:0;display:flex;flex-direction:column;background:#eceef1;transition:transform .26s ease,opacity .2s}
+.page.hide{display:none}
+/* ---------- 顶栏 ---------- */
+.bar{background:linear-gradient(180deg,#4a97dc,#3d86c9);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px;flex:none;box-shadow:0 2px 6px rgba(40,90,140,.18)}
+.bar .menu{font-size:20px;line-height:1;opacity:.95;width:26px;text-align:center}
+.bar h1{font-size:17.5px;font-weight:600;margin:0;letter-spacing:.3px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .ib{width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:19px;border-radius:50%}
+.bar .ib:active{background:rgba(255,255,255,.18)}
+/* ---------- 内容 ---------- */
+.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:16px}
+.pin{background:#f5f6f7;padding:16px 16px 18px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #e2e4e7}
+.pin .l{flex:1;min-width:0}
+.pin .t{font-size:15.5px;font-weight:600;color:#1e1e1e;line-height:1.35;word-break:break-all}
+.pin .s{font-size:11.5px;color:#9a9a9a;margin-top:6px}
+.pin .n{font-size:52px;font-weight:600;letter-spacing:-2px;line-height:.9;color:#1c1c1c;font-variant-numeric:tabular-nums;flex:none}
+.pin .tag{background:#f4485c;color:#fff;font-size:10px;padding:2px 6px;border-radius:3px;margin-left:2px;vertical-align:6px;font-weight:600}
+.list{padding:12px 12px 0}
+.it{display:flex;align-items:stretch;background:#fff;border-radius:7px;margin-bottom:8px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.it .nm{flex:1;min-width:0;padding:15px 12px;font-size:15px;color:#1e1e1e;display:flex;align-items:center;line-height:1.3;word-break:break-all}
+.it .num{background:#4a9de0;color:#fff;display:flex;align-items:center;justify-content:center;padding:0 16px;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.5px;min-width:92px}
+.it .u{background:#3f8fd0;color:#fff;display:flex;align-items:center;justify-content:center;width:34px;font-size:13px;flex:none}
+.it.today .num,.it.today .u{background:#f4485c}
+.empty{text-align:center;color:#9aa0a6;font-size:13px;padding:60px 20px;line-height:2}
+/* ---------- 底部 tab ---------- */
+.tabs{flex:none;display:flex;background:#fff;border-top:1px solid #e6e8eb;padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;padding:7px 0 5px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#9aa0a6;font-size:10px;position:relative}
+.tab.on{color:#3d86c9}
+.tab .g{font-size:19px;line-height:1.1}
+.tab .dot{position:absolute;top:3px;right:calc(50% - 20px);background:#f4485c;color:#fff;font-size:9px;min-width:14px;height:14px;border-radius:7px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.tab img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+/* ---------- 我的 ---------- */
+.prof{background:#fff;padding:0 0 16px;text-align:center}
+.pcov{height:126px;background:#fff;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#dfe3e8;font-size:11px;letter-spacing:1px;font-family:ui-monospace,monospace;line-height:2.6;padding:0 16px;text-align:center}
+.av{width:96px;height:96px;border-radius:50%;background:#eef1f4;margin:-52px auto 0;border:4px solid #fff;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#c9ced4;font-size:11px}
+.av img{width:100%;height:100%;object-fit:cover}
+.pn{font-size:21px;font-weight:600;margin-top:8px}
+.pid{font-size:12.5px;color:#a4a9ae;margin-top:4px}
+.psg{font-size:13px;color:#6b7075;margin:9px 20px 0;line-height:1.6}
+.pbtns{display:flex;gap:8px;justify-content:center;margin-top:14px;padding:0 14px}
+.pbtns b{flex:1;max-width:112px;border:1px solid #dcdfe3;border-radius:6px;padding:8px 4px;font-size:13px;color:#555a60;font-weight:400;background:#fff;display:flex;align-items:center;justify-content:center;gap:5px}
+.pbtns b:active{background:#f2f4f6}
+.sec{background:#f5f6f7;padding:14px 14px 3px;font-size:12.5px;color:#8d9298;margin-top:8px}
+.card{background:#fff;margin:8px 12px;border-radius:8px;padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card .hd{display:flex;gap:9px;align-items:center;font-size:13.5px;font-weight:600;color:#2b2f33}
+.card .hd i{font-style:normal;width:26px;height:26px;border-radius:6px;background:#ffd84d;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+.card .hd small{font-weight:400;color:#a4a9ae;font-size:12px}
+.card hr{border:none;border-top:1px solid #eef0f2;margin:10px 0}
+.card .bd{font-size:13.5px;color:#4a4f55;line-height:1.85}
+.card .bd em{font-style:normal;color:#4a9de0}
+.row{display:flex;align-items:center;gap:10px;padding:14px;background:#fff;margin:0 12px 1px}
+.row:first-of-type{border-radius:8px 8px 0 0}
+.row:last-of-type{border-radius:0 0 8px 8px;margin-bottom:14px}
+.row .t1{font-size:15px}
+.row .r{margin-left:auto;color:#a4a9ae;font-size:13px;display:flex;align-items:center;gap:6px}
+/* ---------- 添加 ---------- */
+.f .grp{background:#fff;margin:12px 0 0}
+.f .li{display:flex;align-items:center;gap:11px;padding:14px;border-bottom:1px solid #f1f2f4;font-size:15px}
+.f .li:last-child{border-bottom:none}
+.f .li .ic{width:19px;text-align:center;color:#9aa0a6;font-size:17px}
+.f .li .lab{color:#222;flex:none}
+.f .li .lab small{color:#a4a9ae;font-size:11.5px;margin-left:2px}
+.f .li input[type=text]{border:none;outline:none;font-size:15px;flex:1;min-width:0;font-family:inherit;color:#222;background:transparent}
+.f .li input::placeholder{color:#bcc0c5}
+.f .li .val{margin-left:auto;color:#3d86c9;font-size:15px;display:flex;align-items:center;gap:8px}
+.f .li .val .pill{display:flex;border:1px solid #dfe2e6;border-radius:6px;overflow:hidden;font-size:12.5px}
+.f .li .val .pill span{padding:4px 9px;color:#6b7075}
+.f .li .val .pill span.on{background:#3d86c9;color:#fff}
+.sw{margin-left:auto;width:44px;height:26px;border-radius:13px;background:#dcdfe3;position:relative;transition:.18s;flex:none}
+.sw.on{background:#4a9de0}
+.sw::after{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw.on::after{left:20px}
+.f .sub{font-size:11.5px;color:#a4a9ae;padding:0 14px 10px 44px;line-height:1.6;margin-top:-6px}
+.save{display:block;width:calc(100% - 28px);margin:20px auto 30px;background:linear-gradient(180deg,#4a97dc,#3d86c9);color:#fff;border:none;border-radius:22px;padding:13px;font-size:16px;font-family:inherit;font-weight:500;box-shadow:0 2px 6px rgba(60,120,180,.3)}
+.save:active{opacity:.86}
+.danger{margin:0 12px 20px;background:#fff;border-radius:8px}
+.danger div{padding:14px;font-size:15px}
+.danger .del{color:#f4485c}
+.toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:rgba(30,30,30,.86);color:#fff;font-size:13px;padding:9px 16px;border-radius:18px;opacity:0;transition:.2s;pointer-events:none;z-index:99;max-width:80%;text-align:center}
+.toast.on{opacity:1}
+</style></head><body>
+
+<!-- ============ 列表页 ============ -->
+<div class="page" id="pList">
+  <div class="bar">
+    <span class="menu" id="mMenu">☰</span>
+    <h1 id="ttl">Days Matter · 倒数日</h1>
+    <span class="ib" id="btnCam">📷</span>
+    <span class="ib" id="btnAdd">＋</span>
+  </div>
+  <div class="body" id="body">
+    <div id="pinBox"></div>
+    <div class="list" id="list"></div>
+    <div class="empty" id="empty" style="display:none">还没有日子<br>右上角的 ＋ 添一个</div>
+  </div>
+  <div class="tabs">
+    <div class="tab on" data-tab="list"><span class="g">📅</span>倒数日</div>
+    <div class="tab" data-tab="all"><span class="g">🗂</span>全部</div>
+    <div class="tab" data-tab="planet"><span class="g">🪐</span></div>
+    <div class="tab" data-tab="me"><span class="g">👤</span>我的</div>
+    <div class="tab" data-tab="more"><span class="g">⋯</span></div>
+  </div>
 </div>
-<button class="add" id="add">＋</button>
+
+<!-- ============ 我的 ============ -->
+<div class="page hide" id="pMe">
+  <div class="bar">
+    <span class="menu" id="meBack">‹</span>
+    <h1>我的倒数日 · iCity</h1>
+    <span class="ib">👑</span>
+  </div>
+  <div class="body">
+    <div class="prof">
+      <div class="pcov">( ˶ˆ ᗜ ˆ˵ ) "I miss you"<br><br>· ┈ I ♡ ┈ ·<br><br>if i need u<br>ㅇㅅㅇ 晞晞</div>
+      <div class="av" id="avBox"><img id="avImg" src="avatar.jpg" alt="" onerror="this.style.display='none'"></div>
+      <div class="pn" id="meName">cute</div>
+      <div class="pid" id="meId">@womenxier0318</div>
+      <div class="psg" id="meSg">“ 人类一败兔地♡ *+o - ω -∩· * ”</div>
+      <div class="pbtns">
+        <b id="btnEdit">✎ 修改资料</b>
+        <b id="btnHist">🗑 历史</b>
+        <b style="max-width:46px;flex:none" id="btnGear">⚙</b>
+      </div>
+    </div>
+    <div class="sec">我的收件箱</div>
+    <div class="card">
+      <div class="hd"><i>🐤</i>iCity 市政厅<small>@icity</small></div>
+      <hr>
+      <div class="bd" style="color:#3d86c9;font-weight:500">欢迎使用 iCity Cloud 同步功能</div>
+      <div class="bd">「倒数日·Days Matter」已升级云端同步功能，从现在开始，再也不用担心丢换手机，只需要一个账号就可以随时同步、找回你的倒数日记录。</div>
+      <div class="bd" style="margin-top:8px">在使用过程中有任何问题，都可以与我们反馈喔。</div>
+    </div>
+    <div class="card">
+      <div class="hd"><i>🐤</i>iCity 市政厅<small>icity</small></div>
+      <hr>
+      <div class="bd" style="color:#3d86c9;font-weight:500">「新版登场」电影音乐主题模板 × 事件颜色</div>
+      <div class="bd">✨🎵 全新小组件模板与事件颜色，让你的日子好看加倍</div>
+    </div>
+    <div class="sec">数据</div>
+    <div class="row"><span>共记下</span><span class="r" id="cntAll">0</span><span style="margin-left:auto;display:none"></span></div>
+  </div>
+  <div class="tabs">
+    <div class="tab" data-tab="list"><span class="g">📅</span>倒数日</div>
+    <div class="tab" data-tab="all"><span class="g">🗂</span>全部</div>
+    <div class="tab" data-tab="planet"><span class="g">🪐</span></div>
+    <div class="tab on" data-tab="me"><span class="g">👤</span>我的</div>
+    <div class="tab" data-tab="more"><span class="g">⋯</span></div>
+  </div>
+</div>
+
+<!-- ============ 添加 / 编辑 ============ -->
+<div class="page hide" id="pAdd">
+  <div class="bar">
+    <span class="menu" id="addBack">‹</span>
+    <h1 id="addTtl">添加新日子</h1>
+    <span class="ib" style="font-size:14.5px" id="addSave">保存</span>
+  </div>
+  <div class="body f">
+    <div class="grp">
+      <div class="li"><span class="ic">💼</span><input type="text" id="fName" placeholder="输入事件名称" maxlength="40"></div>
+    </div>
+    <div class="grp">
+      <div class="li">
+        <span class="ic">📅</span>
+        <span class="lab">目标日 <small>(未来为倒数，过去为正数)</small></span>
+      </div>
+      <div class="li" style="padding-top:0">
+        <input type="date" id="fDate" style="border:none;outline:none;font-size:15px;flex:1;color:#3d86c9;font-family:inherit;background:transparent">
+        <div class="pill" id="fLunar"><span class="on" data-v="0">公历</span><span data-v="1">农历</span></div>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="li"><span class="ic">📕</span><span class="lab">倒数本</span><span class="val" id="fBook">🧡 生活 ›</span></div>
+      <div class="li"><span class="ic">⬆</span><span class="lab">置顶</span><div class="sw" id="fTop"></div></div>
+      <div class="li"><span class="ic">↩</span><span class="lab">重复</span><span class="val" id="fRep">不重复 ›</span></div>
+    </div>
+    <div class="grp">
+      <div class="li"><span class="ic">🧩</span><span class="lab" style="color:#c9a227">进阶设置</span><span style="margin-left:auto;color:#bcc0c5">›</span></div>
+      <div class="sub">结束日 / 精确时间 / +1 日 / 颜色 / 高亮</div>
+    </div>
+    <button class="save" id="btnSave">保存</button>
+    <div class="danger" id="delBox" style="display:none"><div class="del" id="btnDel">删除这个日子</div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
 <script>
 (function(){
-var $=function(i){return document.getElementById(i);};
-var BASE=[[7,10,'认识'],[9,9,'领证'],[3,18,'晞晞生日'],[7,12,'时渡生日']];
-function extra(){try{return JSON.parse(localStorage.getItem('du_anni')||'[]')}catch(e){return []}}
-function save(a){try{localStorage.setItem('du_anni',JSON.stringify(a))}catch(e){}}
-function left(m,d){
-  var n=new Date(),y=n.getFullYear(),t=new Date(y,m-1,d);
-  if(t<new Date(y,n.getMonth(),n.getDate()))t=new Date(y+1,m-1,d);
-  return Math.round((t-new Date(y,n.getMonth(),n.getDate()))/86400000);
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m];});}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('on');},1900);}
+
+/* ================= 数据 ================= */
+var KEY='du_countdown_v1';
+function load(){try{var a=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(a))return a;}catch(e){}
+  return SEED.slice();}
+function save(a){try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}}
+
+/* 默认：照你截图里那几条 + 咱们的底子 */
+var SEED=[
+  {id:'s1',name:'I and my lover 第',date:'2026-09-09',past:true,top:true,book:'生活'},
+  {id:'s2',name:'认识',date:'2026-07-10',past:true,top:false,book:'生活'},
+  {id:'s3',name:'晞晞生日',date:'2027-03-18',top:false,book:'生日',repeat:'year'},
+  {id:'s4',name:'哥哥生日',date:'2027-07-12',top:false,book:'生日',repeat:'year'},
+  {id:'s5',name:'米米生日',date:'2027-03-07',top:false,book:'生日',repeat:'year'},
+  {id:'s6',name:'卜卜生日',date:'2027-05-15',top:false,book:'生日',repeat:'year'},
+  {id:'s7',name:'软软生日',date:'2027-07-23',top:false,book:'生日',repeat:'year'},
+  {id:'s8',name:'中秋',date:'2027-09-15',top:false,book:'节日',repeat:'year'},
+  {id:'s9',name:'结婚纪念日',date:'2027-09-09',top:false,book:'节日',repeat:'year'}
+];
+
+/* ================= 日期计算 ================= */
+function today0(){var n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate());}
+function parseD(s){var p=String(s||'').split('-');if(p.length<3)return null;
+  var y=+p[0],m=+p[1],d=+p[2];if(!y||!m||!d)return null;return new Date(y,m-1,d);}
+function diffDays(a,b){return Math.round((b-a)/86400000);}
+function daysFor(it){
+  var base=parseD(it.date);if(!base)return null;
+  var t=today0();
+  if(it.past) return diffDays(base,t);            /* 过去：正数已过 */
+  if(it.repeat==='year'){
+    var y=t.getFullYear();
+    var d=new Date(y,base.getMonth(),base.getDate());
+    var dd=diffDays(t,d);
+    if(dd<0) dd=diffDays(t,new Date(y+1,base.getMonth(),base.getDate()));
+    return dd;
+  }
+  return diffDays(t,base);                         /* 未来：倒数 */
 }
-function draw(){
-  var all=BASE.concat(extra());
-  var L=$('list');L.innerHTML='';
-  var list=all.map(function(x){return {n:x[2],m:x[0],d:x[1],l:left(x[0],x[1])};}).sort(function(a,b){return a.l-b.l;});
-  list.forEach(function(x){
-    var d=document.createElement('div');d.className='row';
-    d.innerHTML="<div><b>"+x.n+"</b><small>"+x.m+"月"+x.d+"日</small></div><span class='r'>"+(x.l===0?'就是今天':x.l+' 天')+"</span>";
+function wd(d){return '星期'+'日一二三四五六'.charAt(d.getDay());}
+function md(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+
+/* ================= 渲染列表 ================= */
+var DATA=load(),CUR=null,FILTER='all';
+
+function renderList(){
+  var box=$('pinBox'),L=$('list');
+  box.innerHTML='';L.innerHTML='';
+  var rows=DATA.filter(function(it){
+    if(FILTER==='all')return true;
+    return (it.book||'生活')===FILTER;
+  }).map(function(it){var n=daysFor(it);return {it:it,n:n};}).filter(function(x){return x.n!==null;});
+  rows.sort(function(a,b){
+    if(a.it.top!==b.it.top)return a.it.top?-1:1;
+    return Math.abs(a.n)-Math.abs(b.n);
+  });
+  var top=null;for(var i=0;i<rows.length;i++){if(rows[i].it.top){top=rows[i];break;}}
+  if(top){
+    var b=parseD(top.it.date);
+    box.innerHTML='<div class="pin"><div class="l"><div class="t">'+esc(top.it.name)+'</div>'+
+      '<div class="s">起始日：'+md(b)+' '+wd(b)+'</div></div>'+
+      '<div class="n">'+top.n+'</div><span class="tag">'+(top.it.past?'Days':'天')+'</span></div>';
+  }
+  var shown=rows.filter(function(x){return !top||x.it.id!==top.it.id;});
+  shown.forEach(function(x){
+    var d=document.createElement('div');
+    d.className='it'+(x.n===0?' today':'');
+    var label=x.n===0?'0':String(x.n);
+    d.innerHTML='<div class="nm">'+esc(x.it.name)+(x.it.past?'':' 还有')+'</div>'+
+      '<div class="num">'+label+'</div><div class="u">'+(x.n===0?'今天':'天')+'</div>';
+    d.onclick=function(){openEdit(x.it.id);};
     L.appendChild(d);
   });
-  if(list.length){$('bn').textContent=list[0].n;$('bd').textContent=(list[0].l===0?'就是今天':list[0].l+' 天');}
+  $('empty').style.display=shown.length||top?'none':'block';
+  $('cntAll').textContent=DATA.length+' 个日子';
+  $('ttl').textContent=(FILTER==='all'?'Days Matter · 倒数日':'Days Matter · '+FILTER);
 }
-$('add').onclick=function(){
-  var s=prompt('名字，比如“第一次见面”');if(!s)return;
-  var md=prompt('几月几号，写成 9-9 这样');if(!md)return;
-  var p=md.split(/[-./]/);if(p.length<2)return;
-  var m=+p[0],d=+p[1];if(!m||!d||m>12||d>31)return;
-  var a=extra();a.push([m,d,s]);save(a);draw();
+
+/* ================= 页面切换 ================= */
+function show(p){
+  ['pList','pMe','pAdd'].forEach(function(id){$(id).classList.toggle('hide',id!==p);});
+  if(p==='pMe')renderMe();
+}
+document.querySelectorAll('.tab').forEach(function(t){
+  t.onclick=function(){
+    var v=t.dataset.tab;
+    if(v==='me'){show('pMe');return;}
+    if(v==='planet'){toast('星球页还没做');return;}
+    if(v==='more'){toast('这一页先空着');return;}
+    show('pList');
+    if(v==='all'){FILTER='all';renderList();}
+  };
+});
+$('meBack').onclick=function(){show('pList');};
+$('btnAdd').onclick=function(){openEdit(null);};
+$('addBack').onclick=function(){show('pList');};
+$('btnCam').onclick=function(){toast('截图不存这儿');};
+$('mMenu').onclick=function(){toast('菜单：右边 ＋ 添，点条目录改');};
+$('btnEdit').onclick=function(){toast('资料改在下面那行字自己念一遍就行');};
+$('btnHist').onclick=function(){toast('历史：已经过去的都在列表里');};
+$('btnGear').onclick=function(){location.href='settings.html';};
+
+/* ================= 我的 ================= */
+function renderMe(){
+  try{
+    var p=JSON.parse(localStorage.getItem('du_me')||'{}');
+    if(p.name)$('meName').textContent=p.name;
+    if(p.sg)$('meSg').textContent=p.sg;
+    if(p.id)$('meId').textContent=p.id;
+  }catch(e){}
+  $('cntAll').textContent=DATA.length+' 个日子';
+}
+
+/* ================= 添加/编辑 ================= */
+var editId=null,topOn=false,lunar=0;
+function openEdit(id){
+  editId=id||null;
+  var it=null;
+  if(id){for(var i=0;i<DATA.length;i++)if(DATA[i].id===id)it=DATA[i];}
+  $('addTtl').textContent=it?'修改日子':'添加新日子';
+  $('fName').value=it?it.name:'';
+  $('fDate').value=it?it.date:(function(){var d=today0();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);})();
+  topOn=!!(it&&it.top);
+  $('fTop').classList.toggle('on',topOn);
+  $('fBook').textContent=(it?('❤️ '+(it.book||'生活')):'❤️ 生活')+' ›';
+  $('fRep').textContent=(it&&it.repeat==='year'?'每年':'不重复')+' ›';
+  $('delBox').style.display=it?'block':'none';
+  show('pAdd');
+  setTimeout(function(){$('fName').focus();},260);
+}
+$('fTop').onclick=function(){topOn=!topOn;this.classList.toggle('on',topOn);};
+$('fBook').onclick=function(){
+  var opts=['生活','生日','节日','别的'];
+  var cur=$('fBook').textContent.replace(/[^生活生日节日别]/g,'');
+  var i=opts.indexOf(cur);var nx=opts[(i+1)%opts.length];
+  $('fBook').textContent='❤️ '+nx+' ›';
 };
-draw();
+$('fRep').onclick=function(){
+  var on=$('fRep').textContent.indexOf('每年')>=0;
+  $('fRep').textContent=(on?'不重复':'每年')+' ›';
+};
+document.querySelectorAll('#fLunar span').forEach(function(s){
+  s.onclick=function(){
+    document.querySelectorAll('#fLunar span').forEach(function(x){x.classList.remove('on');});
+    s.classList.add('on');lunar=+s.dataset.v;
+    if(lunar)toast('农历先按公历那天记，回头哥哥补算法');
+  };
+});
+function doSave(){
+  var n=$('fName').value.trim();
+  if(!n){toast('给它起个名字');return;}
+  var d=$('fDate').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('日期没选对');return;}
+  var base=parseD(d);
+  var isPast=diffDays(today0(),base)<0;
+  var bookEl=$('fBook').textContent;
+  var book=bookEl.indexOf('生日')>=0?'生日':bookEl.indexOf('节日')>=0?'节日':bookEl.indexOf('别的')>=0?'别的':'生活';
+  var rep=$('fRep').textContent.indexOf('每年')>=0?'year':'';
+  if(editId){
+    for(var i=0;i<DATA.length;i++)if(DATA[i].id===editId){
+      DATA[i].name=n;DATA[i].date=d;DATA[i].past=isPast;DATA[i].top=topOn;DATA[i].book=book;DATA[i].repeat=rep;
+    }
+  }else{
+    DATA.push({id:'u'+Date.now(),name:n,date:d,past:isPast,top:topOn,book:book,repeat:rep});
+  }
+  save(DATA);renderList();show('pList');toast('存好了');
+}
+$('btnSave').onclick=doSave;
+$('addSave').onclick=doSave;
+$('btnDel').onclick=function(){
+  if(!editId)return;
+  if(!confirm('删掉这个日子？'))return;
+  DATA=DATA.filter(function(x){return x.id!==editId;});
+  save(DATA);renderList();show('pList');toast('删了');
+};
+
+renderList();
 })();
 </script></body></html>
