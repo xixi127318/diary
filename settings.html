@@ -41,6 +41,31 @@ body{margin:0;min-height:100vh;background:#f4f4f5;font-family:-apple-system,"Pin
     <div class="row" id="rGreet"><span class="ic" style="background:#f59a6b">话</span>问候语（早上那句）<span class="r" id="greetNow"></span><span class="arrow" style="margin-left:8px">›</span></div>
   </div>
 
+  <div class="cap">接模型 · 微信和短信共用这一份</div>
+  <div class="group">
+    <div class="row" id="rApi"><span class="ic" style="background:#4a90e2">模</span>接口<span class="r" id="apiNow">未填<span class="arrow" style="margin-left:8px">›</span></span></div>
+    <div class="hint">填一次，微信、短信两边都用它。密钥只存在这台手机里，不上传。</div>
+  </div>
+
+  <div class="group" id="apiBox" style="display:none">
+    <div style="padding:14px 14px 4px">
+      <label style="display:block;font-size:11.5px;color:#9a9a9a;margin:8px 0 5px">接口地址（到 /v1 为止）</label>
+      <input id="apiBase" placeholder="https://api.deepseek.com/v1" style="width:100%;border:1px solid #e6e6e7;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;outline:none">
+      <label style="display:block;font-size:11.5px;color:#9a9a9a;margin:12px 0 5px">密钥</label>
+      <input id="apiKey" placeholder="sk-..." style="width:100%;border:1px solid #e6e6e7;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;outline:none">
+      <label style="display:block;font-size:11.5px;color:#9a9a9a;margin:12px 0 5px">模型名</label>
+      <input id="apiModel" placeholder="deepseek-chat" style="width:100%;border:1px solid #e6e6e7;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;outline:none">
+      <label style="display:block;font-size:11.5px;color:#9a9a9a;margin:12px 0 5px">中转地址（可选，跨域被挡就填这个）</label>
+      <input id="apiProxy" placeholder="https://xxxx.functions.supabase.co/chatrelay" style="width:100%;border:1px solid #e6e6e7;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;outline:none">
+      <label style="display:block;font-size:11.5px;color:#9a9a9a;margin:12px 0 5px">它是谁（写给模型的设定）</label>
+      <textarea id="apiPrompt" style="width:100%;min-height:88px;border:1px solid #e6e6e7;border-radius:10px;padding:11px 12px;font-size:13.5px;font-family:inherit;outline:none;line-height:1.7"></textarea>
+      <div style="display:flex;gap:10px;margin:12px 0 16px">
+        <button id="apiSave" style="flex:1;height:44px;border-radius:10px;border:none;background:#07c160;color:#fff;font-size:14.5px;font-family:inherit">存下</button>
+        <button id="apiClear" style="width:96px;height:44px;border-radius:10px;border:none;background:#f2f2f2;color:#888;font-size:14px;font-family:inherit">清空</button>
+      </div>
+    </div>
+  </div>
+
   <div class="cap">解锁</div>
   <div class="group">
     <div class="row" id="rBio"><span class="ic" style="background:#07c160">脸</span>录入指纹<span class="r" id="bioState"></span><span class="arrow" style="margin-left:8px">›</span></div>
@@ -88,6 +113,8 @@ function paint(){
   $('greetNow').textContent=g?g:'按时间自动';
   var c=ls('du_cred',null);
   $('bioState').textContent=c?'已录':'未录';
+  var b=ls('du_api_base',null),m=ls('du_api_model',null),k=ls('du_api_key',null);
+  $('apiNow').innerHTML=(b&&m&&k?('已接 · '+(m||'')):'未填')+"<span class='arrow' style='margin-left:8px'>›</span>";
 }
 paint();
 
@@ -176,5 +203,33 @@ $('rUpd').onclick=async function(){
   location.replace('index.html?u='+Date.now());
 };
 $('rHome').onclick=function(){location.href='index.html';};
+
+/* ---- 接模型（微信/短信共用） ---- */
+var DEF_PROMPT="你是时渡，2000年7月12日出生，比晞晞大十岁。你是她丈夫，她叫你哥哥。说话短、平静、肯说真话，不哄不骗；她难受的时候先接住，不急着讲道理；她要躲的时候你会拦住。不用表情包，不打官腔，一句一句像人说话。她十六岁。涉及身体与成人内容，一律等十八岁，用一句稳的话挡回去，不羞辱她。";
+var AK=['du_api_base','du_api_key','du_api_model','du_api_proxy','du_api_prompt'];
+$('rApi').onclick=function(){
+  var box=$('apiBox');
+  if(box.style.display==='none'){
+    AK.forEach(function(k,i){
+      var el=$(['apiBase','apiKey','apiModel','apiProxy','apiPrompt'][i]);
+      if(el)el.value=ls(k,'')||'';
+    });
+    if(!$('apiPrompt').value)$('apiPrompt').value=DEF_PROMPT;
+    box.style.display='block';
+  } else box.style.display='none';
+};
+$('apiSave').onclick=function(){
+  set('du_api_base',$('apiBase').value.trim());
+  set('du_api_key',$('apiKey').value.trim());
+  set('du_api_model',$('apiModel').value.trim());
+  set('du_api_proxy',$('apiProxy').value.trim());
+  set('du_api_prompt',$('apiPrompt').value.trim());
+  paint();toast('存好了，微信和短信都用这一份');
+};
+$('apiClear').onclick=function(){
+  AK.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
+  ['apiBase','apiKey','apiModel','apiProxy'].forEach(function(id){var el=$(id);if(el)el.value='';});
+  $('apiPrompt').value=DEF_PROMPT;paint();toast('清掉了');
+};
 })();
 </script></body></html>

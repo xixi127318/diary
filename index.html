@@ -177,16 +177,36 @@ function tick(){
   else{$('hi').innerHTML=(h<5?'夜里了，<b>该睡了</b>':h<11?'早，<b>今天也慢慢来</b>':h<14?'中午了，<b>吃饭了吗</b>':h<18?'下午了，<b>我在这儿</b>':h<23?'晚上了，<b>今天辛苦了</b>':'夜深了，<b>该睡了</b>');}
   var from=new Date(2026,6,10,0,0,0),n=Math.floor((d-from)/86400000)+1;
   $('days').textContent='一起第 '+n+' 天';
-  var marks=[['领证',9,9],['晞晞生日',3,18],['时渡生日',7,12],['认识',7,10]];
-  var best=null;
-  marks.forEach(function(m){
-    var y=d.getFullYear();
-    var t=new Date(y,m[1]-1,m[2],0,0,0);
-    if(t<new Date(y,d.getMonth(),d.getDate()))t=new Date(y+1,m[1]-1,m[2],0,0,0);
-    var left=Math.round((t-new Date(y,d.getMonth(),d.getDate()))/86400000);
-    if(!best||left<best.left)best={n:m[0],left:left,mo:m[1],da:m[2]};
-  });
-  if(best){var cd=$('cd'); if(cd) cd.innerHTML=best.n+'　距离 '+best.mo+'月'+best.da+'日 还有 <b>'+best.left+'</b> 天';}
+  /* 主页那句：先用你选的，没选就按置顶/最近的自动挑 */
+  var cd=$('cd');
+  try{
+    var all=JSON.parse(localStorage.getItem('du_anni_v2')||'null');
+    if(!Array.isArray(all)||!all.length){
+      all=[{n:'领证',d:'2026-09-09',rep:1,p:1,ic:'❤️'},{n:'晞晞生日',d:'2027-03-18',rep:1,p:0,ic:'🎂'},{n:'时渡生日',d:'2027-07-12',rep:1,p:0,ic:'🎂'},{n:'认识',d:'2026-07-10',rep:1,p:0,ic:'✨'}];
+    }
+    function calc(it){
+      var pp=String(it.d).split('-');var mo=+pp[1],da=+pp[2];
+      var t0=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+      var tt=new Date(d.getFullYear(),mo-1,da);
+      if(+it.rep!==1){
+        var df=Math.round((tt-t0)/86400000);
+        return {left:Math.abs(df),past:df<0,mo:mo,da:da};
+      }
+      if(Math.round((tt-t0)/86400000)<0)tt=new Date(d.getFullYear()+1,mo-1,da);
+      return {left:Math.round((tt-t0)/86400000),past:false,mo:mo,da:da};
+    }
+    var pick=null,hi=null;
+    try{hi=localStorage.getItem('du_home_anni')}catch(e){}
+    if(hi!==null&&hi!==''&&all[+hi])pick=all[+hi];
+    if(!pick){var top=all.filter(function(x){return +x.p===1;});pick=top.length?top[0]:null;}
+    if(!pick){var best=null;all.forEach(function(it){var c=calc(it);if(!best||c.left<best.c.left)best={it:it,c:c};});pick=best?best.it:null;}
+    if(pick&&cd){
+      var c=calc(pick);
+      cd.innerHTML=(pick.ic?pick.ic+' ':'')+pick.n+'　'+(c.past?'已经 ':'还有 ')+'<b>'+c.left+'</b> 天';
+      cd.style.cursor='pointer';cd.onclick=function(){location.href='anniversary.html';};
+    }
+  }catch(e){}
+  if(cd&&!cd.innerHTML&&cd.textContent===''){}
 }
 tick();setInterval(tick,20000);
 
@@ -355,10 +375,10 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
     {id:'album',n:'相册',ch:'相',c:'c4',h:'album.html'},
     {id:'camera',n:'相机',ch:'拍',c:'c5',h:'camera.html'},
     {id:'weather',n:'天气',ch:'天',c:'c7',h:'weather.html'},
-    {id:'calendar',n:'日历',ch:'历',c:'c8',h:'calendar.html'},
+    {id:'calendar',n:'日程',ch:'历',c:'c8',h:'calendar.html'},
     {id:'calc',n:'计算机',ch:'算',c:'c11',h:'calc.html'},
     {id:'book',n:'好账簿',ch:'账',c:'c9',h:'',soon:'好账簿还在做'},
-    {id:'sleep',n:'sleep',ch:'睡',c:'c10',h:'sleep.html'},
+    {id:'sleep',n:'睡前打卡',ch:'睡',c:'c10',h:'',soon:'睡前打卡还在做'},
     {id:'store',n:'软件商店',ch:'店',c:'c6',h:'store.html'},
     {id:'contacts',n:'联系人',ch:'联',c:'c1',h:'contacts.html'},
     {id:'sms',n:'短信',ch:'信',c:'c3',h:'sms.html'},

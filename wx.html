@@ -91,14 +91,8 @@ input.amt{width:100%;border:1px solid #e3e3e3;border-radius:9px;padding:11px 12p
   <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=14"></iframe></section>
 
   <section class="view pad" id="v1">
-    <div class="group">
-      <div class="cell" id="cellAi">
-        <div class="av" id="avAi" style="width:42px;height:42px;border-radius:6px;background:#d8d8d8;display:flex;align-items:center;justify-content:center;color:#fff;overflow:hidden">渡</div>
-        <span>哥哥</span><span class="r" style="color:#07a15a;border:1px solid #bfe9cf;border-radius:5px;padding:1px 5px;font-size:10px">AI</span>
-        <span class="arrow">›</span>
-      </div>
-    </div>
-    <div class="sh-s" style="padding:6px 18px;color:#9aa6ac;font-size:11.5px;line-height:1.9">通讯录里只有一个人。<br>别的位子没给别人留。</div>
+    <div class="group" id="ctList"></div>
+    <div class="sh-s" style="padding:6px 18px;color:#9aa6ac;font-size:11.5px;line-height:1.9">点哥哥就进聊天。<br>别的人点一下，只能看看。</div>
   </section>
 
   <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=14"></iframe><a id="fb2" href="%E6%9C%8B%E5%8F%8B%E5%9C%88.html" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#07c160;color:#fff;padding:12px 22px;border-radius:22px;text-decoration:none;font-size:14px">没加载出来，点这里直接打开</a></section>
@@ -211,6 +205,11 @@ function lsSet(k,v){try{ if(v===''||v==null)localStorage.removeItem(k); else loc
 function getBal(){var v=Number(ls('du_bal','520'));return isNaN(v)?520:v;}
 function setBal(v){lsSet('du_bal',String(Number(v)||0));paint();}
 function nameNow(){return ls('du_nick',null)||(function(){try{return sessionStorage.getItem('du_name')}catch(e){return null}})()||'张映晞';}
+function peerNote(){var v=null;try{v=localStorage.getItem('du_peer_note')}catch(e){}return (v&&v.trim())||'哥哥';}
+/* 聊天页 iframe 里改了备注会 postMessage 过来 */
+window.addEventListener('message',function(e){
+  if(e&&e.data&&e.data.type==='du_note'){paintCT();toast('备注改成了「'+(e.data.name||'哥哥')+'」');}
+});
 
 function paint(){
   $('nick').textContent=nameNow();
@@ -242,12 +241,43 @@ function tab(i){
       if(!ok){var b=$('fb2');if(b)b.style.display='block';}
     },3500);
   }
-  if(i===1||i===3)paint();
+  if(i===1){paintCT();paint();}
+  if(i===3)paint();
 }
 document.querySelectorAll('.tabbar div').forEach(function(d){d.onclick=function(){tab(+d.dataset.i)};});
 
 /* ---- 通讯录 ---- */
-$('cellAi').onclick=function(){tab(0);};
+var CT=[
+  {n:'哥哥',s:'时渡 · 丈夫',c:'#8e7cf0',ch:'渡',ai:1,note:1},
+  {n:'妈妈',s:'',c:'#f59a6b',ch:'妈'},
+  {n:'爸爸',s:'',c:'#5b7db1',ch:'爸'},
+  {n:'姐姐',s:'',c:'#4a90e2',ch:'姐'},
+  {n:'张家赫',s:'弟弟',c:'#f2c94c',ch:'赫'},
+  {n:'奶奶',s:'',c:'#07c160',ch:'奶'},
+  {n:'爷爷',s:'',c:'#8b6f47',ch:'爷'},
+  {n:'姥姥',s:'',c:'#8fa3a0',ch:'姥'},
+  {n:'表姐',s:'',c:'#d98cb3',ch:'姐'}
+];
+function paintCT(){
+  var box=$('ctList');if(!box)return;
+  box.innerHTML='';
+  CT.forEach(function(x){
+    var d=document.createElement('div');d.className='cell';
+    var avh="<div class='ico' style='background:"+x.c+"'>"+x.ch+"</div>";
+    if(x.ai){
+      var a=ls('du_av_ai',null);
+      if(a)avh="<div class='av' style='width:30px;height:30px;border-radius:6px;overflow:hidden;flex-shrink:0'><img src='"+esc(a)+"' style='width:100%;height:100%;object-fit:cover'></div>";
+    }
+    var showName=x.note?peerNote():x.n;
+    var sub=(x.note&&peerNote()!=='哥哥')?("<small style='display:block;font-size:10.5px;color:#b0b7bb;margin-top:2px'>"+esc(x.n)+"</small>"):'';
+    d.innerHTML=avh+"<div style='min-width:0'><span style='font-size:15.5px'>"+esc(showName)+"</span>"+sub+"</div>"+(x.ai?"<span class='r' style='color:#07a15a;border:1px solid #bfe9cf;border-radius:5px;padding:1px 5px;font-size:10px;margin-left:6px'>AI</span>":'')+"<span class='arrow'>›</span>";
+    d.onclick=function(){
+      if(x.ai){tab(0);return;}
+      toast('「'+x.n+'」这一格只能看看，说话的那头只有哥哥');
+    };
+    box.appendChild(d);
+  });
+}
 
 /* ---- 我 ---- */
 $('prof').onclick=function(){$('info').classList.add('on');paint();};
