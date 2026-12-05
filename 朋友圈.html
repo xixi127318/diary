@@ -440,6 +440,7 @@ $('fileIn').onchange=async function(){
 async function postMoment(){
   const txt=$('mText').value.trim();
   if(!txt&&!PEND.length){toast('空的呢，写点什么再发');return;}
+  if(!ME||!ME.id){ME={id:(function(){try{return sessionStorage.getItem('du_uid')||localStorage.getItem('du_uid')||'user_晞晞'}catch(e){return 'user_晞晞'}})()};}
   const btn=$('postBtn');if(btn.disabled)return;btn.disabled=true;
   try{
     const urls=[];
@@ -464,23 +465,42 @@ $('onlyme').onclick=function(){this.classList.toggle('on');};
 $('fresh').onclick=async function(){await loadFeed(true);toast('刷新了');};
 var _nav=$('nav');if(_nav)_nav.addEventListener('click',e=>{const d=e.target.closest('div[data-tab]');if(!d)return;
   setNav(d.dataset.tab);if(d.dataset.tab==='feed'){show('feed');renderFeed();}else show('compose');});
-var _jt=document.getElementById('justText');if(_jt)_jt.onclick=composeOpen;
+var _jt=document.getElementById('justText');
+if(_jt){_jt.onclick=function(ev){if(ev){ev.preventDefault();ev.stopPropagation();}document.getElementById('login').style.display='none';show('compose');};}
 
-(function boot(){
+/* 身份：sessionStorage 里没有就从 localStorage 认回来，绝不放手成空 */
+function myId(){
+  var u=null;try{u=sessionStorage.getItem('du_uid')}catch(e){}
+  if(u)return u;
+  try{u=localStorage.getItem('du_uid')}catch(e){}
+  if(u){try{sessionStorage.setItem('du_uid',u)}catch(e){}return u;}
+  try{u=localStorage.getItem('diary_uid')||localStorage.getItem('du_user')}catch(e){}
+  if(u){try{sessionStorage.setItem('du_uid',u)}catch(e){}return u;}
+  return 'user_晞晞';
+}
+(async function boot(){
+  var u=myId();
+  ME={id:u,nickname:''};
+  var lg=document.getElementById('login');if(lg)lg.style.display='none';
+  try{enter();}catch(e){}
+  /* 头像／名字／封面用本机存的，先行显示，不等网络 */
   try{
-    var u=null;try{u=sessionStorage.getItem('du_uid');}catch(e){}
-    var lg=document.getElementById('login');if(lg)lg.style.display='none';
-    if(!u)u='user_晞晞';
-    fetch(SB_URL+'/rest/v1/diary_users?select=id,nickname&id=eq.'+encodeURIComponent(u),{headers:H})
-      .then(function(r){return r.json();})
-      .then(function(a){ME=(Array.isArray(a)&&a.length)?a[0]:{id:u,nickname:''};enter();})
-      .catch(function(){ME={id:u,nickname:''};enter();});
-  }catch(e){
-    /* 启动这一步无论怎样都要把页面放出来，不能停在空白/盖住加号 */
-    try{var lg2=document.getElementById('login');if(lg2)lg2.style.display='none';var nv=document.getElementById('nav');if(nv)nv.style.display='flex';show('feed');}catch(e2){}
-    if(!ME)ME={id:'user_晞晞',nickname:''};
-    loadFeed();
-  }
+    var av=localStorage.getItem('du_av_me');
+    if(av&&document.getElementById('cav'))document.getElementById('cav').innerHTML="<img src='"+av+"'>";
+  }catch(e){}
+  try{
+    var cov=localStorage.getItem('du_cover');
+    if(cov&&document.getElementById('cover')){var c=document.getElementById('cover');c.style.background='url('+cov+') center/cover no-repeat';}
+  }catch(e){}
+  try{show('feed');loadFeed();}catch(e){}
+  /* 名字以库里为准，但拿不到就用本地的，ME 始终有 id */
+  try{
+    var r=await fetch(SB_URL+'/rest/v1/diary_users?select=id,nickname&id=eq.'+encodeURIComponent(u),{headers:H});
+    var a=await r.json();
+    if(Array.isArray(a)&&a.length){ME=a[0];}else{ME={id:u,nickname:''};}
+    try{localStorage.setItem('du_uid',u);}catch(e){}
+    try{enter();}catch(e){}
+  }catch(e){ME={id:u,nickname:''};try{show('feed');loadFeed();}catch(err){}}
 })();
 </script>
 
@@ -515,7 +535,9 @@ if("serviceWorker" in navigator){window.addEventListener("load",function(){navig
 /* ---------- 拍照 / 相册 / 长按只发文字 ---------- */
 function acts(on){var a=document.getElementById('acts'),k=document.getElementById('mask2');if(!a)return;a.classList.toggle('on',on);if(k)k.classList.toggle('on',on);}
 /* 兜底：不管哪一层把加号盖住了，写字的入口永远在 */
-function composeOpen(){acts(false);show('compose');}
+function composeOpen(){acts(false);try{document.getElementById('login').style.display='none';}catch(e){}show('compose');}
+/* 暴露给外层试写，确保按钮一定绑得上 */
+try{window.__composeOpen=composeOpen;}catch(e){}
 document.getElementById('actCancel').onclick=function(){acts(false);};
 document.getElementById('mask2').onclick=function(){acts(false);};
 document.getElementById('actCam').onclick=function(){acts(false);document.getElementById('camIn').click();};
