@@ -83,7 +83,7 @@ body.embed footer{display:none}
   <a class="back" href="index.html">‹</a>
   <div class="av" id="hav">渡</div>
   <div class="tt"><b id="peer">哥哥</b><small id="sub">时渡</small></div>
-  <div class="gear" id="gear">⋯</div>
+  <div class="gear" id="gear" title="聊天信息">⋯</div>
 </header>
 <div class="banner" id="banner"></div>
 <main id="msgs"></main>
@@ -127,23 +127,9 @@ body.embed footer{display:none}
 <footer>接上你的模型，我就在这一头</footer>
 
 <div class="mask" id="mask"></div>
-<div class="sheet" id="sheet">
-  <div class="sh-t">接模型</div>
-  <div class="sh-s">填你自己的接口，密钥只存在这台手机里，不上传。</div>
-  <label>接口地址（到 /v1 为止）</label>
-  <input id="apiBase" placeholder="https://api.deepseek.com/v1">
-  <label>密钥</label>
-  <input id="apiKey" placeholder="sk-...">
-  <label>模型名</label>
-  <input id="apiModel" placeholder="deepseek-chat">
-  <label>中转地址（浏览器直连常被跨域挡住，填了就走中转）</label>
-  <input id="apiProxy" placeholder="https://xxxx.functions.supabase.co/chatrelay">
-  <label>它是谁（写给模型的设定）</label>
-  <textarea class="sel" id="apiPrompt"></textarea>
-  <div class="sh-btn"><button id="closeApi">算了</button><button id="saveApi">存起来</button></div>
-</div>
-
 <div class="toast" id="toast"></div>
+<!-- 接模型的面板已删：接口统一在桌面“设”里填，聊天页只读不填 -->
+<div class="sheet" id="sheet" style="display:none"></div>
 
 <script>
 (function(){
@@ -313,7 +299,7 @@ $('send').onclick=async function(){
     if(reply){
       await push({id:'a'+Date.now(),from_id:PEER,to_id:me,content:reply,created_at:new Date().toISOString()});
     }else if(!reply){
-      toast('还没接模型：点右上角“⋯”填接口');
+      toast('还没接模型：去桌面“设”里填接口');
     }
   }catch(e){
     var why=e.message;
@@ -326,22 +312,9 @@ $('send').onclick=async function(){
 
 /* ---------- 设置 ---------- */
 function sheet(on){$('sheet').classList.toggle('on',on);$('mask').classList.toggle('on',on);}
-$('gear').onclick=function(){
-  $('apiBase').value=cfg('api_base');$('apiKey').value=cfg('api_key');
-  $('apiModel').value=cfg('api_model');$('apiPrompt').value=cfg('api_prompt')||DEF_PROMPT;
-  $('apiProxy').value=cfg('api_proxy');
-  sheet(true);
-};
+$('gear').onclick=function(){openInfo();};
 $('mask').onclick=function(){sheet(false);};
-$('closeApi').onclick=function(){sheet(false);};
-$('saveApi').onclick=function(){
-  setCfg('api_base',$('apiBase').value.trim());
-  setCfg('api_key',$('apiKey').value.trim());
-  setCfg('api_model',$('apiModel').value.trim());
-  setCfg('api_prompt',$('apiPrompt').value.trim());
-  setCfg('api_proxy',$('apiProxy').value.trim());
-  sheet(false);toast('存好了');
-};
+/* 面板已删：接口统一在桌面“设”里，这边不填也不存 */
 
 /* ---------- 聊天信息 / 加号面板 ---------- */
 function openInfo(){
