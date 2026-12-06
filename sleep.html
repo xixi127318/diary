@@ -53,6 +53,11 @@ body{
   display:inline-block;flex:0 0 auto;
 }
 #top .st.sleep i{background:var(--muted)}
+.ib.back{
+  font-size:24px;line-height:1;padding:2px 8px 4px;margin-right:2px;
+  color:var(--muted);font-weight:300;
+}
+.ib.back:active{background:var(--code);color:var(--fg)}
 .ib{
   width:36px;height:36px;flex:0 0 auto;border-radius:10px;
   border:1px solid var(--line);background:var(--card);color:var(--muted);
@@ -138,23 +143,52 @@ body{
 #dreamsHead h1{margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:.16em}
 #dreamsHead p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.7}
 
+/* —— 月历 —— */
 .weekbar{
-  display:flex;gap:3px;padding:16px 16px 14px;
+  display:block;padding:10px 16px 12px;
   border-bottom:1px solid var(--line);margin-bottom:4px;
 }
-.day{
-  flex:1;text-align:center;padding:7px 2px;border-radius:10px;
-  font-size:11.5px;color:var(--muted);cursor:pointer;
-  border:1px solid transparent;line-height:1.4;
+.monthhead{
+  display:flex;align-items:center;justify-content:center;
+  gap:18px;padding:4px 0 12px;
 }
-.day .n{display:block;font-size:14px;margin-top:3px;color:var(--fg)}
-.day.has .n{font-weight:600}
-.day.has::after{
-  content:'';display:block;width:4px;height:4px;border-radius:50%;
-  background:var(--accent);margin:4px auto 0;
+.monthhead .mtitle{
+  font-size:14px;letter-spacing:.14em;color:var(--fg);
+  min-width:104px;text-align:center;font-weight:500;
 }
-.day.sel{background:var(--quote);border-color:var(--line)}
-.day.sel .n{color:var(--accent)}
+.monthhead .mnav{
+  -webkit-appearance:none;appearance:none;
+  border:none;background:transparent;color:var(--muted);
+  font-size:20px;line-height:1;padding:4px 10px;border-radius:8px;
+  cursor:pointer;
+}
+.monthhead .mnav:active{background:var(--quote)}
+
+.monthgrid{
+  display:grid;grid-template-columns:repeat(7,1fr);
+  gap:2px 0;
+}
+.monthgrid .wd{
+  text-align:center;font-size:11px;color:var(--muted);
+  padding-bottom:6px;opacity:.7;
+}
+.monthgrid .day{
+  position:relative;text-align:center;padding:9px 0;
+  border-radius:10px;font-size:13.5px;color:var(--fg);
+  cursor:pointer;border:1px solid transparent;
+  min-height:40px;
+}
+.monthgrid .day.blank{cursor:default}
+.monthgrid .day .n{display:block}
+.monthgrid .day.has .n{font-weight:600;color:var(--accent)}
+.monthgrid .day .dot{
+  position:absolute;left:50%;bottom:4px;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:var(--accent);
+  display:block;
+}
+.monthgrid .day.today{border-color:var(--line);background:var(--code)}
+.monthgrid .day.sel{background:var(--quote);border-color:var(--line)}
+.monthgrid .day.sel .n{color:var(--accent);font-weight:600}
 
 .dcard{
   margin:14px 18px;padding:20px;border-radius:16px;
@@ -276,6 +310,7 @@ body{
 <!-- ========== 聊天 ========== -->
 <section id="viewChat" style="flex:1;display:flex;flex-direction:column;min-height:0">
   <div id="top">
+    <button class="ib back" id="btnBack" title="返回">‹</button>
     <div class="who">
       <h1>时渡</h1>
       <div class="st" id="headSt"><i></i><span id="headStatus">醒着</span></div>
@@ -1330,23 +1365,66 @@ body{
 
   function dayKeyOf(t) { return Sleep.dayKey(new Date(t)); }
 
+  /* 当前看的是哪个月（0 点的时间戳，随便取该月任一天即可） */
+  var viewMonth = (function () {
+    var n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+  })();
+
   function renderWeek() {
     var bar = $('#weekbar');
     bar.innerHTML = '';
-    var now = Date.now();
+
     var counts = {};
     dreams.forEach(function (d) {
-      var k = dayKeyOf(d.t || now);
+      var k = dayKeyOf(d.t || Date.now());
       counts[k] = (counts[k] || 0) + 1;
     });
 
-    for (var i = 6; i >= 0; i--) {
-      var d = new Date(now - i * 86400000);
-      var k = Sleep.dayKey(d);
+    var vm = new Date(viewMonth);
+    var y = vm.getFullYear(), mo = vm.getMonth();
+    var todayKey = Sleep.dayKey(new Date());
+
+    // —— 头：‹ 2026年12月 › ——
+    var head = document.createElement('div');
+    head.className = 'monthhead';
+    head.innerHTML =
+      '<button class="mnav" id="prevM">‹</button>' +
+      '<span class="mtitle">' + y + '年' + (mo + 1) + '月</span>' +
+      '<button class="mnav" id="nextM">›</button>';
+
+    var grid = document.createElement('div');
+    grid.className = 'monthgrid';
+
+    // 星期表头
+    ['一', '二', '三', '四', '五', '六', '日'].forEach(function (w) {
       var el = document.createElement('div');
-      el.className = 'day' + (counts[k] ? ' has' : '') + (selDay === k ? ' sel' : '');
-      el.innerHTML = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()] +
-        '<span class="n">' + d.getDate() + '</span>';
+      el.className = 'wd';
+      el.textContent = w;
+      grid.appendChild(el);
+    });
+
+    // 这个月第一天是周几（0=日 → 换算成以周一开头）
+    var first = new Date(y, mo, 1);
+    var lead = (first.getDay() + 6) % 7;
+    var daysInMonth = new Date(y, mo + 1, 0).getDate();
+
+    for (var i = 0; i < lead; i++) {
+      var blank = document.createElement('div');
+      blank.className = 'day blank';
+      grid.appendChild(blank);
+    }
+
+    for (var d = 1; d <= daysInMonth; d++) {
+      var dt = new Date(y, mo, d);
+      var k = Sleep.dayKey(dt);
+      var el = document.createElement('div');
+      el.className = 'day'
+        + (counts[k] ? ' has' : '')
+        + (selDay === k ? ' sel' : '')
+        + (k === todayKey ? ' today' : '');
+      el.innerHTML = '<span class="n">' + d + '</span>' +
+        (counts[k] ? '<i class="dot"></i>' : '');
       (function (key) {
         el.addEventListener('click', function () {
           selDay = (selDay === key) ? null : key;
@@ -1354,8 +1432,22 @@ body{
           renderDreams();
         });
       })(k);
-      bar.appendChild(el);
+      grid.appendChild(el);
     }
+
+    bar.appendChild(head);
+    bar.appendChild(grid);
+
+    $('#prevM').addEventListener('click', function () {
+      var t = new Date(viewMonth);
+      viewMonth = new Date(t.getFullYear(), t.getMonth() - 1, 1).getTime();
+      renderWeek();
+    });
+    $('#nextM').addEventListener('click', function () {
+      var t = new Date(viewMonth);
+      viewMonth = new Date(t.getFullYear(), t.getMonth() + 1, 1).getTime();
+      renderWeek();
+    });
   }
 
   function renderDreams() {
@@ -1377,7 +1469,7 @@ body{
 
     items.forEach(function (d) {
       var card = document.createElement('div');
-      card.className = 'dreamcard';
+      card.className = 'dcard';
       var t = d.t || Date.now();
       card.innerHTML =
         '<h2></h2>' +
@@ -1479,8 +1571,23 @@ body{
   });
 
   /* ---- 设置面板 ---- */
-  $('#btnSettings').addEventListener('click', function () {
-    $('#sbUrl').value = cfg.url || '';
+  /* 返回首页（这个页面可能被单独加到主屏，必须留一条退路） */
+  var btnBack = $('#btnBack');
+  if (btnBack) {
+    btnBack.addEventListener('click', function () {
+      try {
+        if (window.history.length > 1 && document.referrer) {
+          history.back();
+        } else {
+          location.href = 'index.html';
+        }
+      } catch (e) {
+        location.href = 'index.html';
+      }
+    });
+  }
+
+  $('#btnSettings').addEventListener('click', function () {    $('#sbUrl').value = cfg.url || '';
     $('#sbKey').value = cfg.key || '';
     $('#syncState').textContent = cloud.ok ? '已连接' : '还没连';
     $('#sheet').classList.add('on');
