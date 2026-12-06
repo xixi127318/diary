@@ -1571,21 +1571,22 @@ body{
   });
 
   /* ---- 设置面板 ---- */
-  /* 返回首页（这个页面可能被单独加到主屏，必须留一条退路） */
+  /* 返回首页（这个页面可能被单独加到主屏，必须留一条退路）
+   * ★ 不走 history.back()：它上一次打开就是这一页，退回去还是这一页。
+   *   直接用 href 跳首页，最笨但一定对。 */
   var btnBack = $('#btnBack');
   if (btnBack) {
     btnBack.addEventListener('click', function () {
-      try {
-        if (window.history.length > 1 && document.referrer) {
-          history.back();
-        } else {
-          location.href = 'index.html';
-        }
-      } catch (e) {
-        location.href = 'index.html';
-      }
+      location.href = 'index.html';
     });
   }
+  /* 手机上按系统返回键 / 侧滑，也回首页（不被困在这一页） */
+  try {
+    history.pushState({ p: 'sleep' }, '', location.href);
+    window.addEventListener('popstate', function () {
+      location.href = 'index.html';
+    });
+  } catch (e) {}
 
   $('#btnSettings').addEventListener('click', function () {    $('#sbUrl').value = cfg.url || '';
     $('#sbKey').value = cfg.key || '';
