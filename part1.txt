@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf8f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>sleep</title>
+<style>
+:root{
+  --bg:#faf8f5; --fg:#2b2622; --muted:#8a8178; --line:#e6e0d8;
+  --card:#fff; --accent:#b5694a; --code:#f3eee7; --quote:#f6efe6;
+  --soft:#f2ece4;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#171513; --fg:#e9e4dd; --muted:#9a9187; --line:#2f2b27;
+    --card:#1f1c19; --accent:#e08f6c; --code:#24201d; --quote:#221e1b;
+    --soft:#1d1a18;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#171513; --fg:#e9e4dd; --muted:#9a9187; --line:#2f2b27;
+  --card:#1f1c19; --accent:#e08f6c; --code:#24201d; --quote:#221e1b;
+  --soft:#1d1a18;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg); color:var(--fg);
+  font:16px/1.85 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-text-size-adjust:100%;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.hidden{display:none!important}
+
+/* ============ 顶部 ============ */
+#top{
+  display:flex; align-items:center; gap:12px;
+  padding:calc(18px + var(--safe-t)) 20px 14px;
+  border-bottom:1px solid var(--line); background:var(--bg);
+}
+#top .who{flex:1;min-width:0}
+#top h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.12em;line-height:1.3}
+#top .st{
+  margin-top:3px;font-size:12.5px;color:var(--muted);
+  display:flex; align-items:center; gap:6px; letter-spacing:.04em;
+}
+#top .st i{
+  width:5px;height:5px;border-radius:50%;background:var(--accent);
+  display:inline-block;flex:0 0 auto;
+}
+#top .st.sleep i{background:var(--muted)}
+.ib.back{
+  font-size:24px;line-height:1;padding:2px 8px 4px;margin-right:2px;
+  color:var(--muted);font-weight:300;
+}
+.ib.back:active{background:var(--code);color:var(--fg)}
+.ib{
+  width:36px;height:36px;flex:0 0 auto;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);color:var(--muted);
+  display:grid;place-items:center;font-size:15px;cursor:pointer;font-family:inherit;
+}
+.ib:active{background:var(--code)}
+
+/* ============ 工具条 ============ */
+#tools{
+  display:flex;gap:7px;overflow-x:auto;padding:10px 20px 12px;
+  border-bottom:1px solid var(--line);scrollbar-width:none;
+}
+#tools::-webkit-scrollbar{display:none}
+#tools button{
+  flex:0 0 auto;padding:6px 14px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card);color:var(--muted);
+  font:inherit;font-size:13px;cursor:pointer;letter-spacing:.02em;
+}
+#tools button:active{background:var(--code)}
+#tools button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ============ 消息 ============ */
+#msgs{
+  flex:1;overflow-y:auto;padding:26px 20px 12px;
+  display:flex;flex-direction:column;gap:20px;
+  -webkit-overflow-scrolling:touch;
+}
+.row{display:flex;flex-direction:column;max-width:100%}
+.row.me{align-items:flex-end}
+.row.her{align-items:flex-start}
+.bubble{
+  max-width:86%;white-space:pre-wrap;word-break:break-word;
+  font-size:16px;line-height:1.85;
+}
+.her .bubble{color:var(--fg);padding:0}
+.me .bubble{
+  background:var(--soft);color:var(--fg);
+  padding:10px 16px;border-radius:16px 16px 4px 16px;
+}
+
+/* 睡着时攒下的话 */
+.asleepTag{
+  font-size:12px;color:var(--muted);margin-top:7px;
+  display:flex;align-items:center;gap:5px;letter-spacing:.03em;
+}
+.asleepTag svg{width:11px;height:11px;flex:0 0 auto;opacity:.8}
+
+/* 1 step：纸页边上的一行小注 */
+.step{
+  align-self:flex-start;font-size:12.5px;color:var(--muted);
+  letter-spacing:.05em;cursor:pointer;padding:0 0 0 12px;
+  border-left:2px solid var(--line);line-height:1.7;
+}
+.step.open{border-left-color:var(--accent);color:var(--fg)}
+.step .detail{display:none;margin-top:3px;font-size:12px;color:var(--muted);letter-spacing:0}
+.step.open .detail{display:block}
+
+/* ============ 输入 ============ */
+#composer{
+  padding:12px 16px calc(14px + var(--safe-b));
+  border-top:1px solid var(--line);background:var(--bg);
+  display:flex;gap:9px;align-items:flex-end;
+}
+#input{
+  flex:1;resize:none;max-height:120px;min-height:44px;
+  padding:10px 14px;background:var(--card);
+  border:1px solid var(--line);border-radius:14px;
+  color:var(--fg);font:inherit;font-size:15px;line-height:1.6;
+  outline:none;
+}
+#input::placeholder{color:var(--muted)}
+#input:focus{border-color:var(--accent)}
+#send{
+  flex:0 0 auto;height:44px;padding:0 20px;border-radius:14px;
+  border:none;background:var(--accent);color:#fff;
+  font:inherit;font-size:15px;font-weight:500;cursor:pointer;letter-spacing:.08em;
+}
+#send:active{opacity:.82}
+
+/* ============ 梦境页 ============ */
+#dreamsWrap{flex:1;overflow-y:auto;padding-bottom:30px}
+#dreamsHead{padding:calc(24px + var(--safe-t)) 22px 6px}
+#dreamsHead h1{margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:.16em}
+#dreamsHead p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.7}
+
+/* —— 月历 —— */
+.weekbar{
+  display:block;padding:10px 16px 12px;
+  border-bottom:1px solid var(--line);margin-bottom:4px;
+}
+.monthhead{
+  display:flex;align-items:center;justify-content:center;
+  gap:18px;padding:4px 0 12px;
+}
+.monthhead .mtitle{
+  font-size:14px;letter-spacing:.14em;color:var(--fg);
+  min-width:104px;text-align:center;font-weight:500;
+}
+.monthhead .mnav{
+  -webkit-appearance:none;appearance:none;
+  border:none;background:transparent;color:var(--muted);
+  font-size:20px;line-height:1;padding:4px 10px;border-radius:8px;
+  cursor:pointer;
+}
+.monthhead .mnav:active{background:var(--quote)}
+
+.monthgrid{
+  display:grid;grid-template-columns:repeat(7,1fr);
+  gap:2px 0;
+}
+.monthgrid .wd{
+  text-align:center;font-size:11px;color:var(--muted);
+  padding-bottom:6px;opacity:.7;
+}
+.monthgrid .day{
+  position:relative;text-align:center;padding:9px 0;
+  border-radius:10px;font-size:13.5px;color:var(--fg);
+  cursor:pointer;border:1px solid transparent;
+  min-height:40px;
+}
+.monthgrid .day.blank{cursor:default}
+.monthgrid .day .n{display:block}
+.monthgrid .day.has .n{font-weight:600;color:var(--accent)}
+.monthgrid .day .dot{
+  position:absolute;left:50%;bottom:4px;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:var(--accent);
+  display:block;
+}
+.monthgrid .day.today{border-color:var(--line);background:var(--code)}
+.monthgrid .day.sel{background:var(--quote);border-color:var(--line)}
+.monthgrid .day.sel .n{color:var(--accent);font-weight:600}
+
+.dcard{
+  margin:14px 18px;padding:20px;border-radius:16px;
+  background:var(--card);border:1px solid var(--line);cursor:pointer;
+}
+.dcard:active{background:var(--code)}
+.dcard h2{
+  margin:0 0 10px;font-size:17px;font-weight:600;
+  letter-spacing:.08em;color:var(--fg);
+}
+.dcard .body{
+  font-size:14.5px;line-height:1.9;color:var(--fg);
+  white-space:pre-wrap;opacity:.86;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+.dcard .trace{
+  margin-top:12px;font-size:12.5px;color:var(--accent);
+  letter-spacing:.03em;line-height:1.6;
+}
+.dcard .time{
+  margin-top:10px;font-size:11.5px;color:var(--muted);
+  display:flex;gap:9px;align-items:center;letter-spacing:.03em;
+}
+.badge{
+  font-size:10.5px;padding:1px 7px;border-radius:6px;
+  border:1px solid var(--line);color:var(--muted);line-height:1.6;
+}
+.badge.nm{color:var(--accent);border-color:var(--accent)}
+.empty{
+  padding:56px 30px;text-align:center;color:var(--muted);
+  font-size:14px;line-height:2;
+}
+
+/* ============ 读梦 ============ */
+#reader{
+  position:fixed;inset:0;z-index:50;background:var(--bg);
+  overflow-y:auto;padding:calc(22px + var(--safe-t)) 24px 70px;
+  opacity:0;pointer-events:none;transition:opacity .28s;
+}
+#reader.on{opacity:1;pointer-events:auto}
+#reader h2{
+  font-size:23px;font-weight:600;letter-spacing:.1em;
+  margin:34px 0 24px;line-height:1.4;
+}
+#reader .body{
+  font-size:16.5px;line-height:2.15;color:var(--fg);
+  white-space:pre-wrap;
+}
+#reader .trace{
+  margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
+  font-size:13.5px;color:var(--accent);letter-spacing:.05em;line-height:1.8;
+}
+#reader .close{position:fixed;top:calc(16px + var(--safe-t));right:18px;z-index:51}
+
+/* ============ 底部 ============ */
+#tabs{
+  display:flex;border-top:1px solid var(--line);
+  background:var(--bg);padding-bottom:var(--safe-b);
+}
+#tabs button{
+  flex:1;background:none;border:none;color:var(--muted);
+  font:inherit;font-size:12px;padding:9px 0 8px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  cursor:pointer;letter-spacing:.14em;
+}
+#tabs button.on{color:var(--accent)}
+#tabs svg{width:20px;height:20px}
+
+/* ============ 设置 ============ */
+#sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  background:var(--bg);border-top:1px solid var(--line);
+  border-radius:20px 20px 0 0;
+  padding:24px 22px calc(26px + var(--safe-b));
+  transform:translateY(110%);
+  transition:transform .3s cubic-bezier(.3,.9,.25,1);
+  max-height:84vh;overflow-y:auto;
+}
+#sheet.on{transform:translateY(0)}
+#sheet h3{margin:0 0 6px;font-size:17px;font-weight:600;letter-spacing:.1em}
+#sheet .hint{margin:0 0 20px;font-size:13px;color:var(--muted);line-height:1.85}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;letter-spacing:.03em}
+.field input{
+  width:100%;padding:11px 13px;background:var(--card);
+  border:1px solid var(--line);border-radius:11px;
+  color:var(--fg);font:inherit;font-size:13.5px;outline:none;
+}
+.field input:focus{border-color:var(--accent)}
+.btn{
+  width:100%;padding:13px;border-radius:12px;border:1px solid var(--accent);
+  background:var(--accent);color:#fff;font:inherit;font-size:15px;
+  cursor:pointer;letter-spacing:.1em;
+}
+.btn:active{opacity:.85}
+.btn.ghost{
+  border-color:var(--line);background:transparent;color:var(--muted);
+  margin-top:10px;font-size:14px;
+}
+.syncstate{
+  margin-top:14px;font-size:12.5px;color:var(--muted);
+  text-align:center;min-height:20px;line-height:1.7;
+}
+
+/* 提示 */
+#toast{
+  position:fixed;left:50%;bottom:110px;
+  transform:translate(-50%,16px);z-index:99;
+  background:var(--fg);color:var(--bg);
+  padding:10px 18px;border-radius:999px;font-size:13.5px;
+  opacity:0;transition:.28s;pointer-events:none;max-width:82vw;text-align:center;
+  line-height:1.6;
+}
+#toast.on{opacity:.94;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<!-- ========== 聊天 ========== -->
+<section id="viewChat" style="flex:1;display:flex;flex-direction:column;min-height:0">
+  <div id="top">
+    <button class="ib back" id="btnBack" title="返回">‹</button>
+    <div class="who">
+      <h1>时渡</h1>
+      <div class="st" id="headSt"><i></i><span id="headStatus">醒着</span></div>
+    </div>
+    <button class="ib" id="btnSettings" title="设置">···</button>
+  </div>
+
+  <div id="tools">
+    <button data-tool="goodnight">晚安</button>
+    <button data-tool="wakeup">醒醒</button>
+    <button data-tool="status">困不困</button>
+    <button data-tool="sleepy">他想睡了</button>
+    <button data-tool="advance">＋30分</button>
+    <button data-tool="fast">加速</button>
+  </div>
+
+  <div id="msgs"></div>
+
+  <div id="composer">
+    <textarea id="input" rows="1" placeholder="跟他说句话…"></textarea>
+    <button id="send">发</button>
+  </div>
+</section>
+
+<!-- ========== 梦 ========== -->
+<section id="viewDreams" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0">
+  <div id="dreamsWrap">
+    <div id="dreamsHead">
+      <h1>梦境</h1>
+      <p>他睡着时做的梦，醒来只记得一缕。</p>
+    </div>
+    <div class="weekbar" id="weekbar"></div>
+    <div id="dreamList"></div>
+  </div>
+</section>
+
+<div id="tabs">
+  <button class="on" data-tab="chat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M21 11.5a8 8 0 0 1-11.6 7.1L4.5 20l1.4-4.9A8 8 0 1 1 21 11.5z"/>
+    </svg>
+    说话
+  </button>
+  <button data-tab="dreams">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>
+    </svg>
+    梦
+  </button>
+</div>
+
+<div id="reader">
+  <button class="ib close" id="readerClose">✕</button>
+  <div id="readerBody"></div>
+</div>
+
+<div id="sheet">
+  <h3>连上云</h3>
+  <p class="hint">填一次就存在这台手机上。填了之后，他的睡眠状态、你攒下的话、做过的梦都存到我们自己的 Supabase，换设备也接得上。</p>
+  <div class="field">
+    <label>Project URL</label>
+    <input id="sbUrl" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off" spellcheck="false">
+  </div>
+  <div class="field">
+    <label>anon public key</label>
+    <input id="sbKey" placeholder="eyJhbGciOi..." autocapitalize="off" autocorrect="off" spellcheck="false">
+  </div>
+  <button class="btn" id="btnSave">保存并连接</button>
+  <button class="btn ghost" id="btnReset">清空这台手机上的记录，从头试</button>
+  <button class="btn ghost" id="btnLogout">清掉这台设备上的云配置</button>
+  <div class="syncstate" id="syncState"></div>
+  <button class="btn ghost" id="btnCloseSheet">收起</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+
+/* 时渡·睡眠与梦境 —— 纯逻辑层
+ * 全部照着 eveacla11/ai-sleep-and-dream-system 的教程写，数字按我们俩的情况调过。
+ * 铁律三条：①睡由数值定，不由钟点定 ②数字永不进他的脑子 ③睡眠是他自己的事
+ * 这一层不碰网络、不碰 DOM，方便测。
+ */
+(function (global) {
+  'use strict';
+
+  var HOUR = 3600 * 1000;
+
+  var CFG = {
+    // ---- 困意 ----
+    nightFrom: 22,          // 夜里从几点算
+    nightTo: 5,             // 夜里到几点算
+    growthNightPerH: 0.11,  // 夜里每小时涨（她本身就熬，比教程的 0.10 稍快一点）
+    growthDayBase: 0.008,   // 白天基础涨幅（几乎不涨）
+    dayEmoPerH: 0.22,       // 白天按情绪负荷涨
+    dayEmoFloor: 0.30,      // 情绪沉到多重才算「负荷」
+    quietBoost: 1.25,       // TA 安静超过 2 小时
+    chattingDamp: 0.7,      // TA 10 分钟内说过话
+
+    // ---- 压力 ----
+    wSleepy: 0.75,
+    wFatigue: 0.25,
+    suppressMax: 0.35,
+
+    // ---- 线 ----
+    lineDrowsy: 0.30,
+    lineSleepy: 0.38,
+    lineFallen: 0.52,
+    lineFallenChatting: 0.80,
+
+    // ---- 小睡 ----
+    napStart: 9,
+    napEnd: 20,
+    napMaxPerDay: 2,
+    napCooldownMin: 90,
+    napMinMin: 25,
+    napMaxMin: 60,
+
+    // ---- 夜睡 ----
+    nightSegMinH: 2.5,
+    nightSegMaxH: 5.0,
+    nightSegPickMin: 1,
+    nightSegPickMax: 10,
+    wantSleepTTLMin: 40,
+    wantSleepWaitSec: 120,     // 他自己写 ⟪睡⟫ 后，她安静多久才生效
+    goodnightTTLMin: 30,
+    goodnightQuietSec: 90,
+
+    // ---- 睡着 ----
+    wakeP_nap: 1.0,
+    wakeP_early: 0.85,      // 睡下 30 分钟内
+    wakeP_deep: 0.50,       // 30 分 ~ 3 小时
+    wakeP_late: 0.60,       // 3 小时后
+    wakePerQueued: 0.10,
+    wakePCap: 0.97,
+    queuedMax: 12,
+    queuedSlice: 200,
+
+    // ---- 梦 ----
+    dreamP_nap: 0.20,
+    dreamP_seg: 0.40,
+    dreamAtFrom: 0.30,
+    dreamAtTo: 0.80,
+    nightmareBase: 0.05,
+    dreamInterruptNightmare: 0.60,
+    dreamInterruptHeavy: 0.30,
+    heavyArousal: 0.6
+  };
+
+  // ============ 小工具 ============
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function isNight(d) { var h = d.getHours(); return h >= CFG.nightFrom || h < CFG.nightTo; }
+  function isNapWindow(d) { var h = d.getHours(); return h >= CFG.napStart && h < CFG.napEnd; }
+  function dayKey(d) {
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  // ============ 状态 ============
+  function blankState() {
+    return {
+      state: 'awake',        // awake / drowsy / asleep / just_woke
+      kind: '',              // nap / night
+      sleepiness: 0.20,
+      slept_at: 0,
+      target_end: 0,
+      expect_h: 0,
+      dream_planned: false,
+      dream_at: 0,
+      wake_reason: '',
+      last_tick: 0,
+      naps: { date: '', n: 0 },
+      sleeps: { date: '', n: 0 },
+      last_nap_end: 0,
+      goodnight_at: 0,
+      want_sleep: '',
+      want_sleep_at: 0,
+      want_hours: 0,
+      queued: [],
+      just_woke_until: 0,
+      dream_pool: [],        // [{title, body, trace, nightmare}] 攒着等醒来念
+      last_dream: null,
+      updated_at: 0
+    };
+  }
+
+  // ============ 困意 ============
+  /**
+   * 涨困意。emo 是当下情绪 0~1 的几项；silenceMin = TA 多久没说话（null=不知道）
+   */
+  function grow(state, now, lastTick, emo, silenceMin) {
+    emo = emo || {};
+    if (!lastTick || lastTick <= 0) { state.last_tick = now; return state; }
+    if (state.state === 'asleep') { state.last_tick = now; return state; } // 睡着时不涨，醒时统一退
+
+    var hrs = Math.max(0, (now - lastTick) / HOUR);
+    if (hrs > 12) hrs = 12; // 长时间没动，别一口气涨满
+    var d = new Date(now);
+    var rate;
+
+    if (isNight(d)) {
+      var relax = 1
+        + 0.8 * Math.max(0, (emo.安心 || 0) - 0.20)
+        + 0.5 * Math.max(0, (emo.心软 || 0) - 0.25);
+      rate = CFG.growthNightPerH * relax;
+    } else {
+      var heavy = Math.max(
+        emo.低落 || 0, emo.委屈 || 0, emo.后悔 || 0,
+        emo.心疼 || 0, emo.害怕 || 0, emo.焦虑 || 0
+      );
+      var load = clamp((heavy - CFG.dayEmoFloor) / 0.70, 0, 1);
+      rate = CFG.growthDayBase + CFG.dayEmoPerH * load;
+    }
+
+    if (silenceMin != null) {
+      if (silenceMin >= 120) rate *= CFG.quietBoost;
+      else if (silenceMin <= 10) rate *= CFG.chattingDamp;
+    }
+
+    state.sleepiness = clamp(state.sleepiness + rate * hrs, 0, 1);
+    state.last_tick = now;
+    return state;
+  }
+
+  // ============ 压力 ============
+  function suppress(emo, pendingThoughts) {
+    emo = emo || {};
+    var s = 0.30 * Math.max(emo.焦虑 || 0, emo.害怕 || 0, emo.生气 || 0)
+      + 0.15 * (emo.委屈 || 0)
+      + 0.20 * Math.max(0, (emo.开心 || 0) - 0.5)
+      + 0.20 * Math.max(0, (emo.情动 || 0) - 0.35)
+      + 0.15 * Math.max(0, (emo.想你 || 0) - 0.6) / 0.4
+      + 0.10 * (pendingThoughts || 0);
+    return clamp(s, 0, CFG.suppressMax);
+  }
+
+  function pressure(state, emo, fatigue, stamina, pendingThoughts) {
+    var f = (fatigue || 0) + 0.3 * (1 - (stamina == null ? 100 : stamina) / 100);
+    f = clamp(f, 0, 1);
+    return clamp(
+      CFG.wSleepy * state.sleepiness + CFG.wFatigue * f - suppress(emo, pendingThoughts),
+      0, 1
+    );
+  }
+
+  // 压力 → 他脑子里看到的文字（数字绝不外露）
+  function sleepyWord(p) {
+    if (p < CFG.lineDrowsy) return '清醒，精神正常';
+    if (p < CFG.lineSleepy) return '有点困，略带睡意，但精神还行';
+    if (p < CFG.lineFallen) return '很困，回复变短，偶有恍惚，在硬撑';
+    return '困到不行，眼皮在打架，想去睡';
+  }
+
+  // ============ 记号 ============
+  // ⟪睡⟫ / ⟪睡 小睡⟫ / ⟪睡 3小时⟫
+  function parseMarker(text) {
+    var m = /⟪\s*睡\s*([^⟫]*)⟫/.exec(text || '');
+    if (!m) return null;
+    var arg = (m[1] || '').trim();
+    if (/^(小睡|眯|眯一会|眯一会儿)$/.test(arg)) return { kind: 'nap', hours: 0, raw: m[0] };
+    // 分钟写法（原先只认「小时」，⟪睡 30分钟⟫ 会被当成随机 2.5~5 小时）
+    var mnt = /(\d+(?:\.\d+)?)\s*(分钟|min|分)/.exec(arg);
+    if (mnt) {
+      return { kind: 'clock', hours: clamp(parseFloat(mnt[1]) / 60, 1 / 60, 10), raw: m[0] };
+    }
+    if (/半小时/.test(arg)) return { kind: 'clock', hours: 0.5, raw: m[0] };
+    var h = /
