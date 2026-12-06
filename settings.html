@@ -194,14 +194,55 @@ $('rBioClr').onclick=function(){set('du_cred',null);paint();toast('清掉了');}
 
 /* 更新 */
 $('rUpd').onclick=async function(){
-  toast('去换新的了');
+  var row=$('rUpd');
+  var rEl=row.querySelector('.r');
+  var oldTxt=rEl?rEl.firstChild.nodeValue:null;
+  if(rEl)rEl.firstChild.nodeValue='正在换…';
+  var ok=true;
   try{
-    if('serviceWorker' in navigator){var rs=await navigator.serviceWorker.getRegistrations();
-      for(var i=0;i<rs.length;i++){try{await rs[i].update()}catch(e){}if(rs[i].waiting)rs[i].waiting.postMessage({type:'SKIP_WAITING'})}}
-    if('caches' in window){var ks=await caches.keys();await Promise.all(ks.map(function(k){return caches.delete(k)}));}
-  }catch(e){}
-  location.replace('index.html?u='+Date.now());
+    if('serviceWorker' in navigator){
+      var rs=await navigator.serviceWorker.getRegistrations();
+      for(var i=0;i<rs.length;i++){
+        try{await rs[i].update()}catch(e){}
+        if(rs[i].waiting)rs[i].waiting.postMessage({type:'SKIP_WAITING'});
+      }
+    }
+    if('caches' in window){
+      var ks=await caches.keys();
+      await Promise.all(ks.map(function(k){return caches.delete(k)}));
+    }
+  }catch(e){ ok=false; }
+  /* ★ 不跳走：留在设置页，弹一条提示 */
+  if(rEl)rEl.firstChild.nodeValue='已经换好了';
+  showUpdateToast(ok);
+  setTimeout(function(){
+    if(rEl&&oldTxt!==null)rEl.firstChild.nodeValue=oldTxt;
+  },4000);
 };
+
+/* 更新完成的小浮层（居中、自动消失、不打断） */
+function showUpdateToast(ok){
+  var old=document.getElementById('updToast');
+  if(old)old.remove();
+  var box=document.createElement('div');
+  box.id='updToast';
+  box.textContent = ok ? '换好新版了 · 关掉重开一次就生效' : '换了一半，重开一次试试';
+  box.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);'
+    +'background:#2b2622;color:#faf8f5;font-size:14px;line-height:1.6;letter-spacing:.04em;'
+    +'padding:16px 22px;border-radius:14px;z-index:9999;opacity:0;'
+    +'transition:opacity .22s ease,transform .22s ease;max-width:78%;text-align:center;'
+    +'box-shadow:0 10px 30px rgba(0,0,0,.28)';
+  document.body.appendChild(box);
+  requestAnimationFrame(function(){
+    box.style.opacity='1';
+    box.style.transform='translate(-50%,-50%) scale(1)';
+  });
+  setTimeout(function(){
+    box.style.opacity='0';
+    box.style.transform='translate(-50%,-50%) scale(.96)';
+    setTimeout(function(){box.remove()},260);
+  },2600);
+}
 $('rHome').onclick=function(){location.href='index.html';};
 
 /* ---- 接模型（微信/短信共用） ---- */
