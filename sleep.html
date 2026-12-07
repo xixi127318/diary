@@ -923,8 +923,13 @@ body{
     url: 'https://cgsfdhbbhqgdunneojvw.supabase.co',
     key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNnc2ZkaGJiaHFnZHVubmVvanZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3NjI2ODgsImV4cCI6MjA5OTMzODY4OH0.T_JSiLNYebxh7cGK4aH11NPnDk0denSYhC31lVY_L5c'
   };
+  /* ★ 只要本机存的不是这个项目，就一律用默认值。
+   *   以前是"存过就用存的"——手机上残留一个空/错的就永远连不上。 */
   var cfg = load(LS.cfg, null);
-  if (!cfg || !cfg.url || !cfg.key) cfg = { url: DEF_CFG.url, key: DEF_CFG.key };
+  if (!cfg || !cfg.url || !cfg.key || cfg.url.indexOf('cgsfdhbbhqgdunneojvw') < 0) {
+    cfg = { url: DEF_CFG.url, key: DEF_CFG.key };
+    save(LS.cfg, cfg);
+  }
   var emo = load(LS.emo, {});
 
   if (!state.dream_pool) state.dream_pool = [];
