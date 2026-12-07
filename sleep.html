@@ -973,10 +973,29 @@ body{
     },
     queueSay: function (text) {
       if (!this.ok) return;
+      var self = this;
+      var body = JSON.stringify({ text: String(text).slice(0, 200) });
+      // 用 text/plain 避开浏览器的 CORS 预检（OPTIONS）；Supabase 照样收
       fetch(this.url + '/rest/v1/sleep_queued', {
-        method: 'POST', headers: this.headers(),
-        body: JSON.stringify({ text: String(text).slice(0, 200) })
-      }).catch(function () {});
+        method: 'POST',
+        headers: {
+          'apikey': this.key,
+          'Authorization': 'Bearer ' + this.key,
+          'Content-Type': 'text/plain;charset=UTF-8',
+          'Prefer': 'return=minimal'
+        },
+        body: body
+      }).then(function (r) {
+        if (!r.ok) {
+          console.warn('[queueSay] 写失败', r.status, text);
+          setCloudTip('留言没写进去（' + r.status + '）', 'warn');
+        } else {
+          setCloudTip('云端已连 · 留言他能看到', 'ok');
+        }
+      }).catch(function (e) {
+        console.warn('[queueSay] 网络错', e);
+        setCloudTip('留言没写进去 · 网络问题', 'warn');
+      });
     },
     markDelivered: function (ids) {
       if (!this.ok || !ids || !ids.length) return;
