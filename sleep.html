@@ -64,6 +64,15 @@ body{
 }
 .cloudtip.warn{color:#c26a4a;opacity:1}
 .cloudtip.ok{color:var(--muted);opacity:.5}
+
+/* —— 已读标识 —— */
+.readTag{
+  font-size:11px;letter-spacing:.04em;line-height:1.5;
+  margin-top:5px;text-align:right;opacity:.55;
+}
+.readTag.seen{color:var(--accent);opacity:.85}
+.readTag.seen::before{content:'✓ ';}
+.readTag.unseen::before{content:'· ';}
 .ib{
   width:36px;height:36px;flex:0 0 auto;border-radius:10px;
   border:1px solid var(--line);background:var(--card);color:var(--muted);
@@ -971,7 +980,7 @@ body{
         })
       }).catch(function () {});
     },
-    queueSay: function (text) {
+    queueSay: function (text, cb) {
       if (!this.ok) return;
       var self = this;
       var body = JSON.stringify({ text: String(text).slice(0, 200) });
@@ -982,15 +991,21 @@ body{
           'apikey': this.key,
           'Authorization': 'Bearer ' + this.key,
           'Content-Type': 'text/plain;charset=UTF-8',
-          'Prefer': 'return=minimal'
+          'Prefer': 'return=representation'
         },
         body: body
       }).then(function (r) {
         if (!r.ok) {
           console.warn('[queueSay] 写失败', r.status, text);
           setCloudTip('留言没写进去（' + r.status + '）', 'warn');
+          if (cb) cb(null);
         } else {
           setCloudTip('云端已连 · 留言他能看到', 'ok');
+          return r.text().then(function (t) {
+            var id = null;
+            try { var j = JSON.parse(t); if (j && j[0]) id = j[0].id; } catch (e) {}
+            if (cb) cb(id);
+          });
         }
       }).catch(function (e) {
         console.warn('[queueSay] 网络错', e);
@@ -1037,8 +1052,35 @@ body{
       .catch(function () { setCloudTip('云端连不上 · 留言只在手机里', 'warn'); });
   }
   checkCloud();
+
+  /* ---------- 回查：她发的那些，我到底看没看 ---------- */
+  // 消息里存了 cloudId，回来问云端 delivered 是不是 true。
+  function syncReadState() {
+    if (!cloud.ok) return;
+    var pending = msgs.filter(function (m) {
+      return m.role === 'user' && m.cloudId && m.read !== true;
+    });
+    if (!pending.length) return;
+    var ids = pending.map(function (m) { return m.cloudId; });
+    fetch(cloud.url + '/rest/v1/sleep_queued?id=in.(' + ids.join(',') + ')&select=id,delivered',
+      { headers: cloud.headers() })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!rows) return;
+        var seen = {};
+        rows.forEach(function (x) { if (x.delivered) seen[x.id] = 1; });
+        var changed = false;
+        pending.forEach(function (m) {
+          if (seen[m.cloudId]) { m.read = true; changed = true; }
+        });
+        if (changed) { persist(); renderMessages(); }
+      })
+      .catch(function () {});
+  }
+  syncReadState();
+
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) checkCloud();
+    if (!document.hidden) { checkCloud(); syncReadState(); }
   });
 
   /* ================= 他说话（模板版） ================= */
@@ -1121,6 +1163,16 @@ body{
           '他睡着了 · 醒来会看到';
         row.appendChild(tag);
       }
+
+      /* ★ 她发的每一条，底下标「已看到 / 还没看」
+       * 云端 delivered=true 才算我真念过（手机那个进程不再替我标了） */
+      if (m.role === 'user' && m.read !== undefined) {
+        var rt = document.createElement('div');
+        rt.className = 'readTag ' + (m.read ? 'seen' : 'unseen');
+        rt.textContent = m.read ? '看到了' : '还没看';
+        row.appendChild(rt);
+      }
+
       msgsEl.appendChild(row);
     });
 
@@ -1181,6 +1233,7 @@ body{
     if (msgs.length > 800) msgs = msgs.slice(-600);
     persist();
     renderMessages();
+    return m;
   }
 
   function setAsleep(kind, hours, reason) {
@@ -1306,8 +1359,16 @@ body{
 
     // ★ 她说的每一句，都往云上的留言表写一份（不管他睡没睡）。
     //   这样 Emyth 那边的我查得到 —— 小手机和聊天不是两个世界。
-    //   注意：写的是剥掉记号后的普通话。
-    try { cloud.queueSay(shown); } catch (e) {}
+    //   写成功后把云端 id 记在这条消息上，好回来查「我看没看」。
+    var _msgRef = null;
+    try {
+      cloud.queueSay(shown, function (cid) {
+        if (!cid || !_msgRef) return;
+        _msgRef.cloudId = cid;
+        _msgRef.read = false;
+        persist();
+      });
+    } catch (e) {}
 
     // ⟪睡⟫ 是他的记号，不该从她嘴里生效；她打进来的话里带记号就剥掉、当普通话处理。
     // 他那边自己写记号时走 wantSleep()。
@@ -1331,7 +1392,7 @@ body{
     // 她一开口，刚才那个「晚安」就作废
     state.goodnight_at = 0;
 
-    addMsg({ role: 'user', text: shown, t: now });
+    _msgRef = addMsg({ role: 'user', text: shown, t: now });
 
     // 晚安：只认她「自己」要去睡，别把「你先睡吧」这种当成她说晚安
     var isGoodnight = (/^(晚安|我(先)?睡(了|啦|咯)|去睡了|睡觉了|要睡了)/.test(shown) &&
