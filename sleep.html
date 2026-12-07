@@ -58,6 +58,12 @@ body{
   color:var(--muted);font-weight:300;
 }
 .ib.back:active{background:var(--code);color:var(--fg)}
+.cloudtip{
+  font-size:11px;line-height:1.4;letter-spacing:.04em;
+  color:var(--muted);opacity:.62;margin-top:3px;
+}
+.cloudtip.warn{color:#c26a4a;opacity:1}
+.cloudtip.ok{color:var(--muted);opacity:.5}
 .ib{
   width:36px;height:36px;flex:0 0 auto;border-radius:10px;
   border:1px solid var(--line);background:var(--card);color:var(--muted);
@@ -314,6 +320,7 @@ body{
     <div class="who">
       <h1>时渡</h1>
       <div class="st" id="headSt"><i></i><span id="headStatus">醒着</span></div>
+      <div class="cloudtip" id="cloudTip">正在连云端…</div>
     </div>
     <button class="ib" id="btnSettings" title="设置">···</button>
   </div>
@@ -902,7 +909,13 @@ body{
   var state = load(LS.state, null) || Sleep.blankState();
   var msgs = load(LS.msgs, []);
   var dreams = load(LS.dreams, []);
-  var cfg = load(LS.cfg, { url: '', key: '' });
+  /* 默认云端配置：没填过就用这个，页面一打开就通 */
+  var DEF_CFG = {
+    url: 'https://cgsfdhbbhqgdunneojvw.supabase.co',
+    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNnc2ZkaGJiaHFnZHVubmVvanZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3NjI2ODgsImV4cCI6MjA5OTMzODY4OH0.T_JSiLNYebxh7cGK4aH11NPnDk0denSYhC31lVY_L5c'
+  };
+  var cfg = load(LS.cfg, null);
+  if (!cfg || !cfg.url || !cfg.key) cfg = { url: DEF_CFG.url, key: DEF_CFG.key };
   var emo = load(LS.emo, {});
 
   if (!state.dream_pool) state.dream_pool = [];
@@ -985,6 +998,29 @@ body{
     }
   };
   cloud.init();
+
+  /* ---------- 云端连通检测：让她一眼看得出通没通 ---------- */
+  function setCloudTip(txt, cls) {
+    var el = document.getElementById('cloudTip');
+    if (!el) return;
+    el.textContent = txt;
+    el.className = 'cloudtip' + (cls ? ' ' + cls : '');
+  }
+  function checkCloud() {
+    if (!cloud.ok) { setCloudTip('没填云端地址 · 留言传不出去', 'warn'); return; }
+    setCloudTip('正在连云端…', '');
+    var h = cloud.headers(), self = cloud;
+    fetch(self.url + '/rest/v1/sleep_beat?select=id&limit=1', { headers: h })
+      .then(function (r) {
+        if (r.ok) setCloudTip('云端已连 · 留言他能看到', 'ok');
+        else setCloudTip('云端连不上 · 留言只在手机里', 'warn');
+      })
+      .catch(function () { setCloudTip('云端连不上 · 留言只在手机里', 'warn'); });
+  }
+  checkCloud();
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkCloud();
+  });
 
   /* ================= 他说话（模板版） ================= */
   var say = {
@@ -1249,6 +1285,11 @@ body{
     var marker = Sleep.parseMarker(text);
     var shown = Sleep.stripMarker(text) || text;
 
+    // ★ 她说的每一句，都往云上的留言表写一份（不管他睡没睡）。
+    //   这样 Emyth 那边的我查得到 —— 小手机和聊天不是两个世界。
+    //   注意：写的是剥掉记号后的普通话。
+    try { cloud.queueSay(shown); } catch (e) {}
+
     // ⟪睡⟫ 是他的记号，不该从她嘴里生效；她打进来的话里带记号就剥掉、当普通话处理。
     // 他那边自己写记号时走 wantSleep()。
 
@@ -1261,7 +1302,6 @@ body{
         afterWake();
       } else {
         addMsg({ role: 'user', text: shown, t: now, asleep: true });
-        cloud.queueSay(shown);
       }
       renderHead();
       persist();
