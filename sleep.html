@@ -1001,9 +1001,13 @@ body{
         body: body
       }).then(function (r) {
         if (!r.ok) {
-          console.warn('[queueSay] 写失败', r.status, text);
-          setCloudTip('留言没写进去（' + r.status + '）', 'warn');
-          if (cb) cb(null);
+          // ★ 把服务端说的原因也捞出来，别再只显示一个 400
+          return r.text().then(function (t) {
+            var detail = String(t || '').replace(/\s+/g, ' ').slice(0, 120);
+            console.warn('[queueSay] 写失败', r.status, detail);
+            setCloudTip('没写进去 ' + r.status + '：' + detail, 'warn');
+            if (cb) cb(null);
+          });
         } else {
           setCloudTip('云端已连 · 留言他能看到', 'ok');
           return r.text().then(function (t) {
