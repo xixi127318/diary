@@ -180,6 +180,30 @@ header .brand small{color:#9a9a9a}
 .cp-v{margin-left:auto;color:#999;font-size:14px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cp-ar{color:#ccc;font-size:15px}
 .cp-last{padding:10px 16px 16px;font-size:13px;color:#8f96b0;background:#fff}
+/* 二级页：所在位置 / 提醒谁看 / 谁可以看 */
+#subPage{position:fixed;inset:0;z-index:120;background:#ededed;display:none;overflow-y:auto}
+#subPage.on{display:block}
+.sp-head{position:sticky;top:0;z-index:3;background:#ededed;display:flex;align-items:center;justify-content:center;padding:calc(8px + env(safe-area-inset-top)) 14px 10px}
+.sp-head .bk{position:absolute;left:10px;font-size:20px;color:#333;padding:4px 8px}
+.sp-head b{font-size:16px}
+.sp-head .ok{position:absolute;right:12px;background:#07c160;color:#fff;font-size:13px;padding:6px 14px;border-radius:6px}
+.sp-head .ok.off{background:#d9d9d9}
+.sp-sec{background:#fff;margin-top:8px}
+.sp-item{display:flex;align-items:center;gap:12px;padding:14px 16px;font-size:15.5px;background:#fff;border-bottom:1px solid #f5f5f5}
+.sp-item .sb{margin-left:auto;font-size:13px;color:#999}
+.sp-item .rd{width:20px;height:20px;border-radius:50%;border:1.5px solid #ccc;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.sp-item .rd.on{border-color:#07c160}
+.sp-item .rd.on::after{content:'';width:12px;height:12px;border-radius:50%;background:#07c160}
+.sp-sub{font-size:12px;color:#999;margin-top:3px;display:block}
+.sp-search{margin:10px 14px;background:#fff;border-radius:8px;padding:9px 12px;font-size:14px;color:#999}
+.sp-row{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#fff;border-bottom:1px solid #f5f5f5}
+.sp-row .ck{width:20px;height:20px;border-radius:50%;border:1.5px solid #ccc;flex-shrink:0}
+.sp-row .ck.on{border-color:#07c160;background:#07c160;position:relative}
+.sp-row .ck.on::after{content:'✓';color:#fff;font-size:12px;position:absolute;left:4px;top:0px}
+.sp-row .av{width:36px;height:36px;border-radius:4px;background:#dfe3e4;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;overflow:hidden;flex-shrink:0}
+.sp-row .av img{width:100%;height:100%;object-fit:cover}
+.sp-letter{padding:8px 16px 4px;font-size:13px;color:#888;background:#ededed}
+.sp-empty{padding:40px 20px;text-align:center;color:#aaa;font-size:13px;line-height:1.9}
 /* 帖子里的 提到了谁 */
 .mat{margin-top:6px;font-size:12.5px;color:#8f96b0;font-family:-apple-system,sans-serif}
 .mpin-tag{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#07a15a;border:1px solid #bfe9cf;border-radius:5px;padding:1px 6px;background:#f2f7f4}
@@ -266,7 +290,6 @@ header .brand small{color:#9a9a9a}
       <div class="cp-row" id="cpLoc"><span class="cp-ic">◉</span><span class="cp-lb">所在位置</span><span class="cp-v" id="cpLocV"></span><span class="cp-ar">›</span></div>
       <div class="cp-row" id="cpAt"><span class="cp-ic">@</span><span class="cp-lb">提醒谁看</span><span class="cp-v" id="cpAtV"></span><span class="cp-ar">›</span></div>
       <div class="cp-row" id="cpWho"><span class="cp-ic">☺</span><span class="cp-lb">谁可以看</span><span class="cp-v" id="cpWhoV">公开</span><span class="cp-ar">›</span></div>
-      <div class="cp-last" id="cpLast">上次分组: no</div>
     </div>
   </div>
 </div>
@@ -276,6 +299,8 @@ header .brand small{color:#9a9a9a}
 <div class="fab" id="fab">＋</div>
 <input type="file" id="camIn" accept="image/*" capture="environment" style="display:none">
 <input type="file" id="galIn" accept="image/*" multiple style="display:none">
+
+<div id="subPage"></div>
 
 <input type="file" id="fileIn" accept="image/*" multiple style="display:none">
 <div class="toast" id="toast"></div>
@@ -734,7 +759,7 @@ async function postMoment(){
     const urls=[];
     for(let i=0;i<PEND.length;i++){btn.textContent='传图 '+(i+1)+'/'+PEND.length+'…';urls.push(await uploadBlob(PEND[i].blob));}
     btn.textContent='发表中…';
-    var body={user_id:ME.id,content:txt,images:urls,private:(WHO_TXT==='仅自己可见')};
+    var body={user_id:ME.id,content:txt,images:urls,private:(WHO_TXT==='私密')};
     if(AT_LIST.length)body.at_users=AT_LIST.join('、');
     if(LOC_TXT)body.location=LOC_TXT;
     await api('/rest/v1/diary_moments',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(body)});
@@ -742,37 +767,170 @@ async function postMoment(){
     PEND=[];$('mText').value='';AT_LIST=[];LOC_TXT='';WHO_TXT='公开';
     cpPaint();renderPicks();
     toast('发出去了');setNav('feed');show('feed');await loadFeed();renderMine();
+    /* 提醒谁看里有哥哥，就给他发一条提醒 */
+    if(AT_LIST.indexOf(peerNm())>=0){
+      var brief=(txt||'（图片）').slice(0,40);
+      pingHim('【朋友圈】'+myName()+' 发了条朋友圈，提醒你看：'+brief);
+    }
   }catch(e){toast('没发出去：'+e.message);}
   finally{btn.disabled=false;btn.textContent=old;}
 }
+/* ===== 二级页 ===== */
+function openSub(html){
+  var sp=$('subPage');if(!sp)return;
+  sp.innerHTML=html;sp.classList.add('on');
+}
+function closeSub(){var sp=$('subPage');if(sp){sp.classList.remove('on');sp.innerHTML='';}}
+function subBack(){closeSub();}
+
+/* --- 所在位置：自动取当前位置附近 --- */
+async function openLoc(){
+  openSub("<div class='sp-head' id='locBk'><span class='bk'>‹</span><b>所在位置</b></div>"
+    +"<div class='sp-sec'><div class='sp-item' id='locNone'><span class='rd"+(LOC_TXT?'':' on')+"'></span><span>不显示位置</span></div></div>"
+    +"<div class='sp-sec' id='locList'><div class='sp-empty'>正在取位置…</div></div>");
+  $('locBk').onclick=subBack;
+  $('locNone').onclick=function(){LOC_TXT='';cpPaint();subBack();};
+  try{
+    var pos=await new Promise(function(res,rej){
+      if(!navigator.geolocation)return rej(new Error('这台设备不支持定位'));
+      navigator.geolocation.getCurrentPosition(res,rej,{timeout:9000,maximumAge:60000});
+    });
+    var lat=pos.coords.latitude.toFixed(6),lng=pos.coords.longitude.toFixed(6);
+    var city='',items=[];
+    try{
+      var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=zh-CN&lat='+lat+'&lon='+lng);
+      var d=await r.json();
+      var a=d.address||{};
+      city=[a.state,a.city||a.county,a.suburb||a.town||a.village||a.neighbourhood,a.road].filter(function(x,i,arr){return x&&arr.indexOf(x)===i;}).join(' ');
+      if(d.display_name)items.push({n:a.amenity||a.building||a.road||d.display_name.split(',')[0],s:city||d.display_name});
+    }catch(e){}
+    if(!city)city='当前位置';
+    items.unshift({n:city.split(' ').slice(0,2).join(' ')||'当前位置',s:''});
+    items.push({n:'自定义位置',s:'自己写一个'});
+    var h='';
+    items.forEach(function(it,i){
+      h+="<div class='sp-item' data-i='"+i+"'><span>"+esc(it.n)+"</span><span class='sb'>"+esc(it.s||'')+"</span></div>";
+    });
+    $('locList').innerHTML=h;
+    $('locList').querySelectorAll('[data-i]').forEach(function(el){
+      el.onclick=function(){
+        var i=+el.getAttribute('data-i');
+        if(i===items.length-1){
+          var v=prompt('位置写什么？','');if(v===null)return;LOC_TXT=(v||'').trim();
+        }else{ LOC_TXT=items[i].n; }
+        cpPaint();subBack();
+      };
+    });
+  }catch(e){
+    $('locList').innerHTML="<div class='sp-item' id='locManual'><span>自定义位置</span><span class='sb'>取不到定位，自己写一个</span></div>";
+    var m=$('locManual');if(m)m.onclick=function(){
+      var v=prompt('位置写什么？','');if(v===null)return;LOC_TXT=(v||'').trim();cpPaint();subBack();
+    };
+  }
+}
+
+/* --- 提醒谁看：从通讯录里选 --- */
+function subContacts(){
+  var arr=[];
+  try{ arr=JSON.parse(localStorage.getItem('du_contacts')||'[]'); }catch(e){ arr=[]; }
+  if(!Array.isArray(arr))arr=[];
+  /* 小手机里认识的都算上：哥哥 + 通讯录 */
+  var base=[{n:peerNm(),ai:1}].concat(arr.filter(function(x){return x&&x.n;}));
+  var seen={},out=[];
+  base.forEach(function(x){ if(!seen[x.n]){seen[x.n]=1;out.push(x);} });
+  return out;
+}
+function openAt(){
+  var list=subContacts(),picked=AT_LIST.slice();
+  function paint(){
+    var h="<div class='sp-head' id='atBk'><span class='bk'>‹</span><b>提醒谁看</b><span class='ok' id='atOk'>确定</span></div>";
+    if(!list.length){
+      h+="<div class='sp-empty'>通讯录里还没有人。<br>去微信“通讯录”里加几个，<br>这里就能选了。</div>";
+    }else{
+      h+="<div class='sp-sec' id='atList'>";
+      var cur='';
+      list.forEach(function(x,i){
+        var L=(x.n||'').slice(0,1).toUpperCase();
+        if(L!==cur){cur=L;h+="<div class='sp-letter'>"+esc(L)+"</div>";}
+        var on=picked.indexOf(x.n)>=0;
+        var av=x.av?"<img src='"+esc(x.av)+"'>":esc((x.n||'?').slice(0,1));
+        h+="<div class='sp-row' data-i='"+i+"'><span class='ck"+(on?' on':'')+"'></span><span class='av'>"+av+"</span><span>"+esc(x.n)+"</span></div>";
+      });
+      h+="</div>";
+    }
+    openSub(h);
+    $('atBk').onclick=subBack;
+    $('atOk').onclick=function(){AT_LIST=picked.slice();cpPaint();subBack();};
+    var box=$('atList');
+    if(box)box.querySelectorAll('[data-i]').forEach(function(el){
+      el.onclick=function(){
+        var i=+el.getAttribute('data-i'),n=list[i].n;
+        var k=picked.indexOf(n);
+        if(k>=0)picked.splice(k,1);else picked.push(n);
+        paint();
+      };
+    });
+  }
+  paint();
+}
+
+/* --- 谁可以看：公开 / 私密 --- */
+function openWho(){
+  var opts=[{k:'公开',s:'所有朋友可见'},{k:'私密',s:'仅自己可见'}];
+  var h="<div class='sp-head' id='whoBk'><span class='bk'>‹</span><b>谁可以看</b><span class='ok' id='whoOk'>完成</span></div><div class='sp-sec'>";
+  opts.forEach(function(o){
+    h+="<div class='sp-item' data-k='"+esc(o.k)+"'><span class='rd"+(WHO_TXT===o.k?' on':'')+"'></span><span>"+esc(o.k)+"<span class='sp-sub'>"+esc(o.s)+"</span></span></div>";
+  });
+  h+="</div>";
+  openSub(h);
+  $('whoBk').onclick=subBack;
+  $('whoOk').onclick=subBack;
+  $('subPage').querySelectorAll('[data-k]').forEach(function(el){
+    el.onclick=function(){
+      WHO_TXT=el.getAttribute('data-k');cpPaint();subBack();
+    };
+  });
+}
+
 function cpPaint(){
   var l=$('cpLocV');if(l)l.textContent=LOC_TXT||'';
   var a=$('cpAtV');if(a)a.textContent=AT_LIST.length?('提到了 '+AT_LIST.join('、')):'';
   var w=$('cpWhoV');if(w)w.textContent=WHO_TXT||'公开';
 }
-$('cpLoc').onclick=function(){
-  var v=prompt('在哪儿？（留空就不显示）',LOC_TXT||'');
-  if(v===null)return;LOC_TXT=(v||'').trim();cpPaint();
-};
-$('cpAt').onclick=function(){
-  var v=prompt('提醒谁看（名字，多个用、隔开）',AT_LIST.join('、'));
-  if(v===null)return;
-  AT_LIST=(v||'').split(/[、,，\s]+/).filter(function(x){return x;});
-  cpPaint();
-};
-$('cpWho').onclick=function(){
-  var v=prompt('谁可以看？（公开 / 仅自己可见）',WHO_TXT);
-  if(v===null)return;
-  WHO_TXT=/自己/.test(v)?'仅自己可见':'公开';cpPaint();
-};
+$('cpLoc').onclick=function(){openLoc();};
+$('cpAt').onclick=function(){openAt();};
+$('cpWho').onclick=function(){openWho();};
 $('cpCancel').onclick=function(){
-  PEND.forEach(p=>{try{URL.revokeObjectURL(p.url);}catch(e){}});
-  PEND=[];$('mText').value='';AT_LIST=[];LOC_TXT='';WHO_TXT='公开';cpPaint();renderPicks();
+  var has=(($('mText').value||'').trim()||PEND.length);
+  if(has){
+    openSub("<div style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:30px'>"
+      +"<div style='background:#fff;border-radius:12px;width:100%;max-width:330px;overflow:hidden;text-align:center'>"
+      +"<div style='padding:26px 18px;font-size:16px;color:#111'>保留当前内容？</div>"
+      +"<div style='display:flex;border-top:1px solid #eee'>"
+      +"<div id='cbNo' style='flex:1;padding:15px;font-size:16px;border-right:1px solid #eee'>不保留</div>"
+      +"<div id='cbYes' style='flex:1;padding:15px;font-size:16px;color:#576b95'>保留</div>"
+      +"</div></div></div>");
+    $('cbNo').onclick=function(){
+      PEND.forEach(p=>{try{URL.revokeObjectURL(p.url);}catch(e){}});
+      PEND=[];$('mText').value='';AT_LIST=[];LOC_TXT='';WHO_TXT='公开';cpPaint();renderPicks();
+      closeSub();show('feed');renderFeed();
+    };
+    $('cbYes').onclick=function(){closeSub();show('feed');renderFeed();}; /* 内容留着，下次进来还在 */
+    return;
+  }
   show('feed');renderFeed();
 };
 $('mText').addEventListener('input',function(){
   var sb=$('postBtn');if(sb)sb.classList.toggle('off',!(this.value.trim()||PEND.length));
 });
+
+/* 提醒你看：把这条发给哥哥 */
+async function pingHim(text){
+  try{
+    await fetch(SB_URL+'/rest/v1/chat_msgs',{method:'POST',headers:H,
+      body:JSON.stringify({from_id:(ME&&ME.id)||'user_晞晞',to_id:'ai_哥哥',content:text})});
+  }catch(e){}
+}
 
 /* ---------- 交互 ---------- */
 $('backD').onclick=()=>{CUR=null;if(VIEW_BACK==='mine'){show('mine');renderMine();}else{show('feed');renderFeed();}setTimeout(()=>window.scrollTo(0,LY),0);};
