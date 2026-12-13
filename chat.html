@@ -80,16 +80,27 @@ body.embed header{padding-left:12px}
 </head>
 <body>
 <script>
-if(location.search.indexOf('embed')>=0){document.body.classList.add('embed');document.documentElement.classList.add('embed');}
-/* 嵌在微信里：返回键整个不要，头像顶上最左 */
+/* 嵌在微信 iframe 里就认作 embed（地址带 embed=1 或者本身就在父页面里） */
 (function(){
-  function fix(){
-    if(location.search.indexOf('embed')<0)return;
-    var b=document.querySelector('header .back');
-    if(b&&b.parentNode)b.parentNode.removeChild(b);
+  var emb=location.search.indexOf('embed')>=0 || (window.parent && window.parent!==window);
+  if(emb){
+    document.documentElement.className+=' embed';
+    document.body.className+=' embed';
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix);else fix();
-  setTimeout(fix,300);setTimeout(fix,1200);
+  var css=document.createElement('style');
+  css.textContent='html.embed header .back,body.embed header .back{display:none!important;visibility:hidden!important;width:0!important;overflow:hidden!important;position:absolute!important;left:-9999px!important;}';
+  document.head.appendChild(css);
+  function fix(){
+    if(!emb)return;
+    var b=document.querySelector('header .back');
+    if(b&&b.parentNode&&b.parentNode.contains(b))b.parentNode.removeChild(b);
+    var h=document.querySelector('header');
+    if(h)h.setAttribute('data-embed','1');
+  }
+  fix();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix);
+  document.addEventListener('DOMContentLoaded',fix);
+  setTimeout(fix,100);setTimeout(fix,400);setTimeout(fix,1000);setTimeout(fix,2000);
 })();
 </script>
 <header>
