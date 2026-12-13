@@ -169,8 +169,9 @@ header .brand small{color:#9a9a9a}
 
 .mline{display:flex;gap:10px;align-items:flex-start}
 .mcol{flex:1;min-width:0}
-.pav{width:40px;height:40px;border-radius:6px;background:#dfe3e4;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;overflow:hidden;object-fit:cover}
-.pav img{width:100%;height:100%}
+.pav{width:40px;height:40px;border-radius:6px;background:#dfe3e4;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;overflow:hidden;cursor:pointer}
+.pav img{width:100%;height:100%;object-fit:cover;display:block}
+.pav span{font-size:14px}
 </style>
 </head>
 <body>
@@ -212,12 +213,11 @@ header .brand small{color:#9a9a9a}
       <div class="mt-tx"><b id="mtName">cute</b><small id="mtSig"></small></div>
       <div class="mt-av" id="mtAv">晞</div>
     </div>
-    <div class="mrow" id="mtMoments">朋友圈<span class="ar">›</span></div>
+    <div class="mrow" id="mtMoments">全部朋友圈<span class="ar">›</span></div>
     <div class="mrow side" id="mtPost">发表<span class="ar">›</span></div>
     <div class="mrow" id="mtPost2">私密发表<span class="ar">›</span></div>
-    <div class="msec" id="mSecT">置顶</div>
+    <div id="mFeed"></div>
     <div class="mgrid" id="mPin"></div>
-    <div class="msec" id="mSecA">最近</div>
     <div class="mgrid" id="mAll"></div>
     <div style="height:70px"></div>
   </div>
@@ -268,7 +268,7 @@ const H={"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"applic
 const ENC={"ai_哥哥":"哥哥","user_晞晞":"晞晞"};
 const $=id=>document.getElementById(id);
 
-let ME=null,PIN="",MOMS=[],CMTS=[],LIKES=[],CUR=null,PEND=[],VIEW="login",BUSY=false,LY=0;
+let ME=null,PIN="",MOMS=[],CMTS=[],LIKES=[],CUR=null,PEND=[],VIEW="login",VIEW_BACK="feed",BUSY=false,LY=0;
 
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600);}
 function esc(s){return String(s==null?'':s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
@@ -412,18 +412,69 @@ function cmtsLine(id,limit){
 }
 function footHTML(m){
   var lk=likeOf(m.id).length,on=myLiked(m.id);
+  var mine=ME&&m.user_id===ME.id;
   return "<div class='mfoot'>"
     +"<span class='lb"+(on?' on':'')+"' data-like='"+esc(m.id)+"'>♡ <span>"+lk+"</span></span>"
     +"<span data-cmt='"+esc(m.id)+"'>💬 评论</span>"
-    +(m.pinned?"<span style='margin-left:auto;color:#07a15a;font-size:11px'>置顶</span>":'')
+    +(mine?"<span data-pin='"+esc(m.id)+"' style='margin-left:auto;color:#07a15a;font-size:11.5px'>"+(m.pinned?'取消置顶':'置顶')+"</span>":"")
+    +(m.pinned?"<span style='margin-left:auto;color:#07a15a;font-size:11px'>已置顶</span>":'')
+    +"</div>"
+    +"<div class='cbar' style='display:none' data-bar='"+esc(m.id)+"'>"
+      +"<textarea data-in='"+esc(m.id)+"' placeholder='说一句……'></textarea>"
+      +"<button data-send='"+esc(m.id)+"'>发送</button>"
     +"</div>";
 }
 function bindCard(d,m){
   d.querySelectorAll('[data-like]').forEach(function(el){
     el.onclick=function(ev){ev.stopPropagation();toggleLike(m.id);};
   });
+  /* 评论：在列表页直接展开输入框，不跳详情 */
   d.querySelectorAll('[data-cmt]').forEach(function(el){
-    el.onclick=function(ev){ev.stopPropagation();openMoment(m);};
+    el.onclick=function(ev){
+      ev.stopPropagation();
+      var bar=d.querySelector('[data-bar="'+m.id+'"]');
+      if(!bar)return;
+      var open=bar.style.display!=='none';
+      bar.style.display=open?'none':'flex';
+      if(!open){var ta=bar.querySelector('textarea');if(ta)setTimeout(function(){ta.focus();},60);}
+    };
+  });
+  d.querySelectorAll('[data-send]').forEach(function(btn){
+    btn.onclick=async function(ev){
+      ev.stopPropagation();
+      var ta=d.querySelector('[data-in="'+m.id+'"]');
+      var v=(ta&&ta.value||'').trim();
+      if(!v){toast('还没写字呢');return;}
+      btn.disabled=true;
+      try{
+        var row=await api('/rest/v1/moment_comments',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({moment_id:m.id,user_id:ME.id,content:v})});
+        var r=Array.isArray(row)?row[0]:null;
+        if(r)CMTS.push(r);
+        if(ta)ta.value='';
+        renderFeed();if(VIEW==='mine')renderMine();
+        toast('发出去了');
+      }catch(e){toast('没存上：'+e.message);}
+      finally{btn.disabled=false;}
+    };
+  });
+  /* 置顶：只有自己那条能点 */
+  d.querySelectorAll('[data-pin]').forEach(function(el){
+    el.onclick=async function(ev){
+      ev.stopPropagation();
+      if(!ME||m.user_id!==ME.id)return;
+      var v=!m.pinned;
+      try{
+        await api('/rest/v1/diary_moments?id=eq.'+encodeURIComponent(m.id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({pinned:v})});
+        m.pinned=v;
+        var t=MOMS.find(x=>String(x.id)===String(m.id));if(t)t.pinned=v;
+        toast(v?'置顶了':'取消置顶了');
+        renderFeed();if(VIEW==='mine')renderMine();
+      }catch(e){toast('没置顶成：'+e.message);}
+    };
+  });
+  /* 点头像看自己/他的主页 */
+  d.querySelectorAll('[data-av]').forEach(function(el){
+    el.onclick=function(ev){ev.stopPropagation();show('mine');renderMine();};
   });
 }
 function renderFeed(){
@@ -439,9 +490,12 @@ function renderFeed(){
     const mine=m.user_id===ME.id;
     const d=document.createElement('div');d.className='moment';
     var avd=mine?myAv():aiAv();
-    var avh=avd?"<img class='pav' src='"+esc(avd)+"'>":"<div class='pav'>"+(mine?'cute':peerNm().slice(0,1))+"</div>";
+    var inner=mine?myName():peerNm();
+    var avh=avd?"<img src='"+esc(avd)+"'>":"<span>"+esc(inner.slice(0,1))+"</span>";
     var imgs=imgsHTML(imgsOf(m),4);
-    d.innerHTML="<div class='mline'>"+avh+"<div class='mcol'><div class='mhead'><span class='tag "+(mine?'mine':'')+"'>"+esc(who(m.user_id))+"</span><span>"+esc(fmt(m.created_at))+"</span></div>"
+    d.innerHTML="<div class='mline'><div class='pav' data-av='"+esc(m.user_id)+"'>"+avh+"</div><div class='mcol'>"
+      +"<div class='mhead'><span class='tag "+(mine?'mine':'')+"'>"+esc(who(m.user_id))+"</span><span>"+esc(fmt(m.created_at))+"</span>"
+      +(mine?"<span style='margin-left:auto;font-size:11px;color:#b0b7bb' data-act='more'>···</span>":"")+"</div>"
       +(m.content?"<div class='mtext'>"+esc(m.content)+"</div>":'')
       +imgs
       +likesLine(m.id)
@@ -449,38 +503,60 @@ function renderFeed(){
       +footHTML(m)
       +"</div></div>";
     bindCard(d,m);
-    d.onclick=function(){try{openMoment(m);}catch(e){toast('打不开：'+(e.message||e));}};
+    /* 点空白处才进详情；点表单区不跳 */
+    d.onclick=function(ev){
+      if(ev.target.closest('.cbar')||ev.target.closest('.mfoot'))return;
+      if(ev.target.closest('[data-act="more"]')){openMoment(m);return;}
+      try{openMoment(m);}catch(e){toast('打不开：'+(e.message||e));}
+    };
     return d;
   }
   pin.forEach(m=>box.appendChild(card(m)));
   rest.forEach(m=>box.appendChild(card(m)));
 }
 
-/* ---------- 我的主页 ---------- */
+/* ---------- 我的主页：我发过的所有朋友圈 + 置顶 ---------- */
 function renderMine(){
   if(!ME)return;
   paintMe();
   var mine=MOMS.filter(m=>m.user_id===ME.id);
   var pin=mine.filter(m=>m.pinned),rest=mine.filter(m=>!m.pinned);
-  function cell(m){
-    var im=imgsOf(m);
-    var d=document.createElement('div');d.className='mcell'+(m.pinned?' pin':'');
-    if(im.length){d.innerHTML="<img src='"+esc(im[0])+"'>";}
-    else{d.innerHTML="<div class='mtxt'>"+esc(m.content||'（空的）')+"</div>";}
-    if(m.private)d.innerHTML+="<span style='position:absolute;right:2px;bottom:2px;background:rgba(0,0,0,.4);color:#fff;font-size:9px;padding:1px 4px;border-radius:4px'>私密</span>";
-    d.onclick=function(){openMoment(m);};
-    return d;
-  }
+  /* 主页也按朋友圈的样式排（每条能点赞、能直接评论、能置顶） */
+  renderMineList(pin,rest);
   var P=$('mPin'),A=$('mAll');
-  P.innerHTML='';A.innerHTML='';
-  pin.forEach(m=>P.appendChild(cell(m)));
-  rest.forEach(m=>A.appendChild(cell(m)));
-  $('mSecT').style.display=pin.length?'block':'none';
-  $('mSecA').textContent=rest.length?'最近':'还没有发表过';
+  if(P)P.innerHTML='';if(A)A.innerHTML='';
+  $('mSecT').style.display='none';
+  $('mSecA').textContent='';
+}
+function renderMineList(pin,rest){
+  var box=$('mFeed');if(!box)return;
+  box.innerHTML='';
+  var all=pin.concat(rest);
+  if(!all.length){box.innerHTML="<div class='empty'>你还没发过。<br>去发第一条吧。</div>";return;}
+  all.forEach(function(m){
+    var d=document.createElement('div');d.className='moment';
+    var avd=myAv();
+    var avh=avd?"<img src='"+esc(avd)+"'>":"<span>"+esc(myName().slice(0,1))+"</span>";
+    d.innerHTML="<div class='mline'><div class='pav' data-av='me'>"+avh+"</div><div class='mcol'>"
+      +"<div class='mhead'><span class='tag mine'>"+esc(who(m.user_id))+"</span><span>"+esc(fmt(m.created_at))+"</span></div>"
+      +(m.content?"<div class='mtext'>"+esc(m.content)+"</div>":'')
+      +imgsHTML(imgsOf(m),4)
+      +likesLine(m.id)
+      +cmtsLine(m.id)
+      +footHTML(m)
+      +"</div></div>";
+    bindCard(d,m);
+    d.onclick=function(ev){
+      if(ev.target.closest('.cbar')||ev.target.closest('.mfoot'))return;
+      openMoment(m);
+    };
+    box.appendChild(d);
+  });
 }
 
 /* ---------- 详情 ---------- */
 async function openMoment(m){
+  VIEW_BACK=VIEW;/* 记住从哪儿点进来的：主页就回主页，朋友圈就回朋友圈 */
   CUR=m;LY=window.scrollY;
   if(!ME){try{var uu=sessionStorage.getItem('du_uid')||'user_晞晞';ME={id:uu,nickname:''};}catch(e){ME={id:'user_晞晞',nickname:''};}}
   $('dName').textContent=who(m.user_id);
@@ -627,7 +703,7 @@ async function postMoment(){
 }
 
 /* ---------- 交互 ---------- */
-$('backD').onclick=()=>{CUR=null;show('feed');renderFeed();setTimeout(()=>window.scrollTo(0,LY),0);};
+$('backD').onclick=()=>{CUR=null;if(VIEW_BACK==='mine'){show('mine');renderMine();}else{show('feed');renderFeed();}setTimeout(()=>window.scrollTo(0,LY),0);};
 $('backC').onclick=()=>{setNav('feed');show('feed');renderFeed();};
 $('delM').onclick=delMoment;
 $('pinM').onclick=togglePin;
