@@ -49,8 +49,9 @@ textarea.sel{min-height:88px;resize:vertical;line-height:1.7}
 #closeApi{background:#f2f2f2;color:#555}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;font-size:13px;padding:9px 16px;border-radius:16px;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:84vw;text-align:center;line-height:1.6}
 .toast.on{opacity:1}
-body.embed .back{visibility:hidden}
+body.embed .back{display:none!important}
 body.embed footer{display:none}
+body.embed header{padding-left:12px}
 .av.poked{animation:pk .42s cubic-bezier(.34,1.4,.64,1)}
 @keyframes pk{0%{transform:scale(1)}30%{transform:scale(1.22) rotate(-6deg)}60%{transform:scale(.96) rotate(4deg)}100%{transform:scale(1)}}
 
@@ -78,7 +79,19 @@ body.embed footer{display:none}
 </style>
 </head>
 <body>
-<script>if(location.search.indexOf('embed')>=0)document.body.classList.add('embed');</script>
+<script>
+if(location.search.indexOf('embed')>=0){document.body.classList.add('embed');document.documentElement.classList.add('embed');}
+/* 嵌在微信里：返回键整个不要，头像顶上最左 */
+(function(){
+  function fix(){
+    if(location.search.indexOf('embed')<0)return;
+    var b=document.querySelector('header .back');
+    if(b&&b.parentNode)b.parentNode.removeChild(b);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix);else fix();
+  setTimeout(fix,300);setTimeout(fix,1200);
+})();
+</script>
 <header>
   <div class="av" id="hav">渡</div>
   <a class="back" href="index.html">‹</a>
