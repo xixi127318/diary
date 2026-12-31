@@ -128,14 +128,14 @@ input.amt{width:100%;border:1px solid #e3e3e3;border-radius:9px;padding:11px 12p
 <header id="hdr"><span class="hbk" id="hbk">‹</span><div class="hwho" id="hwho"><div class="hav" id="hav">渡</div><b id="hname">哥哥</b></div><b id="ttl">通讯录</b><span class="dot" id="dot">⋯</span></header>
 
 <main>
-  <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=27"></iframe></section>
+  <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=28"></iframe></section>
 
   <section class="view pad" id="v1">
     <div class="group" id="ctList"></div>
     <div class="sh-s" style="padding:6px 18px;color:#9aa6ac;font-size:11.5px;line-height:1.9">点哥哥就进聊天。<br>别的人点一下，只能看看。</div>
   </section>
 
-  <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=27"></iframe></section>
+  <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=28"></iframe></section>
 
   <section class="view pad" id="v3">
     <div class="prof" id="prof">
@@ -442,13 +442,13 @@ function openProfile(){
   $('pfArea').onclick=function(){var v=prompt('地区',ls('du_peer_area','在你这边'));if(v===null)return;lsSet('du_peer_area',v.trim());openProfile();};
   /* 朋友圈九宫格：拉最近的几条，谁的都放 */
   $('pfGrid').innerHTML="<span style='color:#b0b7bb;font-size:11px'>翻着…</span>";
-  fetch(SB_URL+'/rest/v1/diary_moments?select=id,images,content,created_at&order=created_at.desc&limit=4',{headers:H})
+  fetch(SB_URL+'/rest/v1/memory_entries?select=content,images&kind=eq.moment&order=created_at.desc&limit=4',{headers:H})
     .then(function(r){return r.json();})
     .then(function(list){
       if(!Array.isArray(list)||!list.length){$('pfGrid').innerHTML="<span style='color:#b0b7bb;font-size:11px'>还没有</span>";return;}
       var h='';
       list.forEach(function(m){
-        var im=[];try{im=JSON.parse(typeof m.images==='string'?m.images:(JSON.stringify(m.images||[])));}catch(e){im=[];}
+        var im=m.images||[];if(typeof im==='string'){try{im=JSON.parse(im);}catch(e){im=[];}}
         if(Array.isArray(im)&&im[0])h+="<span class='pf-cell'><img src='"+esc(im[0])+"'></span>";
         else h+="<span class='pf-cell pf-txt'>"+esc((m.content||'').slice(0,12)||'·')+"</span>";
       });
@@ -585,8 +585,8 @@ $('shopList').onclick=async function(e){
   b.disabled=true;b.textContent='买了';
   toast('买了「'+it.n+'」，还剩 '+money(getBal()));
   try{
-    if(ME)await fetch(SB_URL+'/rest/v1/chat_msgs',{method:'POST',headers:H,
-      body:JSON.stringify({from_id:ME,to_id:PEER,content:'【小店】我买了「'+it.n+'」，'+money(it.p)+'，还剩'+money(getBal())})});
+    if(ME)await fetch(SB_URL+'/rest/v1/memory_entries',{method:'POST',headers:H,
+      body:JSON.stringify({kind:'chat',user_id:ME,content:'【小店】我买了「'+it.n+'」，'+money(it.p)+'，还剩'+money(getBal()),meta:{from_id:ME,to_id:PEER}})});
   }catch(e){}
 };
 
