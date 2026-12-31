@@ -389,7 +389,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
     o.forEach(function(id){
       var a=byId(id);if(!a)return;
       if(!editing&&h.indexOf(id)>=0)return;
-      var el=document.createElement('a');el.className='app'+(a.soon?' soon':'');el.href=a.h||'#';
+      var el=document.createElement('a');el.className='app'+(a.soon?' soon':'');el.href=(a.h?(a.h+(a.h.indexOf('?')>=0?'&':'?')+'v=130'):'#');
       el.setAttribute('data-id',id);
       var svg=(window.DU_ICONS&&window.DU_ICONS[a.id])||('<span class="ic '+a.c+'">'+a.ch+'</span>');
       el.innerHTML='<span class="ic'+(window.DU_ICONS?'':' '+a.c)+'">'+svg+'</span><em>'+a.n+'</em>'+(editing?'<span class="del" data-id="'+id+'">×</span>':'');
