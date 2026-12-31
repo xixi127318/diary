@@ -43,7 +43,7 @@ var nm=null;try{nm=localStorage.getItem('du_note')}catch(e){}
 $('cnm').textContent=nm||'哥哥';
 (async function(){
   try{
-    var r=await fetch(SB_URL+'/rest/v1/diary_moments?select=id,content,images,created_at,private&user_id=eq.ai_哥哥&order=created_at.desc&limit=60',{headers:H});
+    var r=await fetch(SB_URL+'/rest/v1/memory_entries?select=content,images,created_at&kind=eq.moment&user_id=eq.ai_哥哥&order=created_at.desc&limit=60',{headers:H});
     var rows=await r.json();
     if(!Array.isArray(rows))throw new Error('读不出来');
     if(!rows.length){$('list').innerHTML="<div class='empty'>他还没发过。<br>等他发了，这里就有了。</div>";return;}
