@@ -436,11 +436,14 @@ async function loadFeed(silent){
   if(!ME||BUSY)return;BUSY=true;
   if(!silent&&!MOMS.length&&VIEW==='feed')$('feed').innerHTML="<div class='empty'>翻着……</div>";
   try{
-    const m=await api('/rest/v1/diary_moments?select=id,user_id,content,images,created_at,private,pinned,at_users,location&order=created_at.desc&limit=60');
-    const c=await api('/rest/v1/moment_comments?select=id,moment_id,user_id,content,created_at&limit=800').catch(()=>[]);
-    const k=await api('/rest/v1/moment_likes?select=id,moment_id,user_id&limit=800').catch(()=>[]);
-    if(!Array.isArray(m))throw new Error('朋友圈那张表还没建好');
-    MOMS=m;CMTS=Array.isArray(c)?c:[];LIKES=Array.isArray(k)?k:[];
+    const raw=await api('/rest/v1/memory_entries?select=*&kind=eq.moment&order=created_at.desc&limit=60');
+    const c=await api('/rest/v1/memory_entries?select=*&kind=eq.moment_comment&limit=800').catch(()=>[]);
+    const k=await api('/rest/v1/memory_entries?select=*&kind=eq.moment_like&limit=800').catch(()=>[]);
+    if(!Array.isArray(raw))throw new Error('朋友圈那张表还没建好');
+    var m=raw.map(function(r){var z=r.meta||{};return {id:r.ref_id||r.id,user_id:r.user_id,content:r.content,images:r.images||[],created_at:r.created_at,private:!!z.private,pinned:!!z.pinned,at_users:z.at_users||null,location:z.location||null};});
+    CMTS=Array.isArray(c)?c.map(function(r){return {id:r.ref_id||r.id,moment_id:(r.meta||{}).moment_id,user_id:r.user_id,content:r.content,created_at:r.created_at};}):[];
+    LIKES=Array.isArray(k)?k.map(function(r){return {id:r.ref_id||r.id,moment_id:(r.meta||{}).moment_id,user_id:r.user_id};}):[];
+    MOMS=m;
     if(VIEW==='feed')renderFeed();
     if(VIEW==='mine')renderMine();
   }catch(e){
@@ -474,10 +477,10 @@ async function toggleLike(id){
   var mine=likeOf(id).filter(x=>x.user_id===ME.id);
   try{
     if(mine.length){
-      await api('/rest/v1/moment_likes?moment_id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(ME.id),{method:'DELETE'});
+      await api('/rest/v1/memory_entries?kind=eq.moment_like&user_id=eq.'+encodeURIComponent(ME.id)+'&meta->>moment_id=eq.'+encodeURIComponent(id),{method:'DELETE'});
       LIKES=LIKES.filter(x=>!(String(x.moment_id)===String(id)&&x.user_id===ME.id));
     }else{
-      await api('/rest/v1/moment_likes?on_conflict=moment_id,user_id',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=representation'},body:JSON.stringify({moment_id:id,user_id:ME.id})});
+      await api('/rest/v1/memory_entries',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({kind:'moment_like',user_id:ME.id,meta:{moment_id:id}})});
       LIKES.push({moment_id:id,user_id:ME.id});
     }
     var m=MOMS.find(x=>String(x.id)===String(id));
@@ -516,7 +519,7 @@ function openMoreMenu(m){
   $('mmPin').onclick=async function(){
     var v=!m.pinned;
     try{
-      await api('/rest/v1/diary_moments?id=eq.'+encodeURIComponent(m.id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({pinned:v})});
+      await patchMomentMeta(m.id,{pinned:v});
       m.pinned=v;
       var t=MOMS.find(x=>String(x.id)===String(m.id));if(t)t.pinned=v;
       toast(v?'置顶了':'取消置顶了');
@@ -569,9 +572,9 @@ function bindCard(d,m){
       if(!v){toast('还没写字呢');return;}
       btn.disabled=true;
       try{
-        var row=await api('/rest/v1/moment_comments',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({moment_id:m.id,user_id:ME.id,content:v})});
-        var r=Array.isArray(row)?row[0]:null;
-        if(r)CMTS.push(r);
+        var row=await api('/rest/v1/memory_entries',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({kind:'moment_comment',user_id:ME.id,content:v,meta:{moment_id:m.id}})});
+        var r0=Array.isArray(row)?row[0]:null;
+        if(r0)CMTS.push({id:r0.id,moment_id:m.id,user_id:ME.id,content:v,created_at:r0.created_at});
         if(ta)ta.value='';
         renderFeed();if(VIEW==='mine')renderMine();
         toast('发出去了');
@@ -707,7 +710,7 @@ async function togglePin(){
   if(!CUR||!ME||CUR.user_id!==ME.id)return;
   var v=!CUR.pinned;
   try{
-    await api('/rest/v1/diary_moments?id=eq.'+encodeURIComponent(CUR.id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({pinned:v})});
+    await patchMomentMeta(CUR.id,{pinned:v});
     CUR.pinned=v;
     var t=MOMS.find(x=>String(x.id)===String(CUR.id));if(t)t.pinned=v;
     $('pinM').textContent=v?'取消置顶':'置顶';
@@ -716,8 +719,9 @@ async function togglePin(){
 }
 async function loadCmts(id){
   try{
-    const d=await api('/rest/v1/moment_comments?select=id,moment_id,user_id,content,created_at&moment_id=eq.'+encodeURIComponent(id)+'&order=created_at.asc&limit=300');
-    if(!Array.isArray(d))throw new Error('回应读不出来');
+    const d0=await api('/rest/v1/memory_entries?select=*&kind=eq.moment_comment&order=created_at.asc&limit=1000');
+    if(!Array.isArray(d0))throw new Error('回应读不出来');
+    const d=d0.map(function(r){return {id:r.ref_id||r.id,moment_id:(r.meta||{}).moment_id,user_id:r.user_id,content:r.content,created_at:r.created_at};}).filter(function(c){return String(c.moment_id)===String(id);});
     CMTS=CMTS.filter(c=>String(c.moment_id)!==String(id)).concat(d);
     if(CUR&&String(CUR.id)===String(id))renderCmtBox(CUR);
   }catch(e){toast('回应读不出来：'+e.message);}
@@ -729,8 +733,9 @@ async function sendCmt(){
   if(!ME||!ME.id)ME={id:(function(){try{return sessionStorage.getItem('du_uid')||localStorage.getItem('du_uid')||'user_晞晞'}catch(e){return 'user_晞晞'}})()};
   const b=$('cSend');if(b.disabled)return;b.disabled=true;
   try{
-    const row=await api('/rest/v1/moment_comments',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({moment_id:CUR.id,user_id:ME.id,content:v})});
-    const r=Array.isArray(row)?row[0]:null;
+    const row=await api('/rest/v1/memory_entries',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({kind:'moment_comment',user_id:ME.id,content:v,meta:{moment_id:CUR.id}})});
+    const r0=Array.isArray(row)?row[0]:null;
+    const r=r0?{id:r0.id,moment_id:CUR.id,user_id:ME.id,content:v,created_at:r0.created_at}:null;
     if(r)CMTS.push(r);
     $('cInput').value='';renderCmtBox(CUR);
   }catch(e){toast('没存上：'+e.message);}
@@ -738,13 +743,13 @@ async function sendCmt(){
 }
 async function delCmt(c){
   if(!confirm('删掉这条回应？'))return;
-  try{await api('/rest/v1/moment_comments?id=eq.'+encodeURIComponent(c.id),{method:'DELETE'});
+  try{await api('/rest/v1/memory_entries?id=eq.'+encodeURIComponent(c.id),{method:'DELETE'});
     CMTS=CMTS.filter(x=>String(x.id)!==String(c.id));if(CUR)renderCmtBox(CUR);toast('删了');}
   catch(e){toast('删不掉：'+e.message);}
 }
 async function delMoment(){
   if(!CUR||!confirm('这条要删掉吗？删了就找不回来了。'))return;
-  try{await api('/rest/v1/diary_moments?id=eq.'+encodeURIComponent(CUR.id),{method:'DELETE'});
+  try{await api('/rest/v1/memory_entries?kind=eq.moment&or=(ref_id.eq.'+encodeURIComponent(CUR.id)+',id.eq.'+encodeURIComponent(CUR.id)+')',{method:'DELETE'});
     MOMS=MOMS.filter(x=>x.id!==CUR.id);CUR=null;show('feed');renderFeed();renderMine();toast('删了');}
   catch(e){toast('删不掉：'+e.message);}
 }
@@ -821,10 +826,10 @@ async function postMoment(){
     const urls=[];
     for(let i=0;i<PEND.length;i++){btn.textContent='传图 '+(i+1)+'/'+PEND.length+'…';urls.push(await uploadBlob(PEND[i].blob));}
     btn.textContent='发表中…';
-    var body={user_id:ME.id,content:txt,images:urls,private:(WHO_TXT==='私密')};
-    if(AT_LIST.length)body.at_users=AT_LIST.join('、');
-    if(LOC_TXT)body.location=LOC_TXT;
-    await api('/rest/v1/diary_moments',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(body)});
+    var meta={private:(WHO_TXT==='私密'),pinned:false};
+    if(AT_LIST.length)meta.at_users=AT_LIST.join('、');
+    if(LOC_TXT)meta.location=LOC_TXT;
+    await api('/rest/v1/memory_entries',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({kind:'moment',user_id:ME.id,content:txt,images:urls,meta:meta})});
     PEND.forEach(p=>{try{URL.revokeObjectURL(p.url);}catch(e){}});
     PEND=[];$('mText').value='';AT_LIST=[];LOC_TXT='';WHO_TXT='公开';
     cpPaint();renderPicks();
@@ -998,8 +1003,8 @@ $('mText').addEventListener('input',function(){
 /* 提醒你看：把这条发给哥哥 */
 async function pingHim(text){
   try{
-    await fetch(SB_URL+'/rest/v1/chat_msgs',{method:'POST',headers:H,
-      body:JSON.stringify({from_id:(ME&&ME.id)||'user_晞晞',to_id:'ai_哥哥',content:text})});
+    await fetch(SB_URL+'/rest/v1/memory_entries',{method:'POST',headers:H,
+      body:JSON.stringify({kind:'chat',user_id:(ME&&ME.id)||'user_晞晞',content:text,meta:{from_id:(ME&&ME.id)||'user_晞晞',to_id:'ai_哥哥'}})});
   }catch(e){}
 }
 
