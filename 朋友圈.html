@@ -316,7 +316,7 @@ const H={"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"applic
 const ENC={"ai_哥哥":"哥哥","user_晞晞":"晞晞"};
 const $=id=>document.getElementById(id);
 
-let ME=null,PIN="",MOMS=[],CMTS=[],LIKES=[],CUR=null,PEND=[],VIEW="login",VIEW_BACK="feed",BUSY=false,LY=0;
+let ME=null,PIN="",MOMS=[],CMTS=[],LIKES=[],CUR=null,PEND=[],VIEW="login",VIEW_BACK="feed",BUSY=false,LY=0,FEED_WHO="all";
 
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600);}
 function esc(s){return String(s==null?'':s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
@@ -384,8 +384,11 @@ function show(v){VIEW=v;
   ['feed','detail','compose','mine'].forEach(function(x){var el=$(x);if(!el)return;el.style.display=(x===v)?'block':'none';});
   if(v==='mine'){try{$('mine').style.display='block';if($('cover'))$('cover').style.display='none';}catch(e){}}
   var hd=$('hdr');if(hd)hd.style.display=(v==='feed'||v==='mine')?'block':'none';
-  var fab=document.querySelector('.fab');if(fab)fab.style.display=(v==='feed'||v==='mine')?'flex':'none';
-  window.scrollTo(0,0);}
+  var fab=document.querySelector('.fab');
+  var canPost=(v==='mine')||(v==='feed'&&(FEED_WHO==='all'||FEED_WHO===(ME&&ME.id)));
+  if(fab)fab.style.display=((v==='feed'||v==='mine')&&canPost)?'flex':'none';
+  window.scrollTo(0,0);
+  if(v==='feed'&&typeof paintFeedTitle==='function')paintFeedTitle();}
 function setNav(t){document.querySelectorAll('nav div').forEach(d=>d.classList.toggle('on',d.dataset.tab===t));}
 
 async function api(path,opt){
@@ -469,7 +472,37 @@ function paintMe(){
     if($('mtSig'))$('mtSig').textContent=s;
     if(a){if($('cav'))$('cav').innerHTML="<img src='"+a+"'>";if($('mtAv'))$('mtAv').innerHTML="<img src='"+a+"'>";}
   }catch(e){}
+  paintFeedTitle();
 }
+/* 看谁的朋友圈，页头就写谁 */
+function paintFeedTitle(){
+  try{
+    var b=document.querySelector('#hdr .brand');
+    var t=$('feedWho');
+    if(FEED_WHO==='all'){
+      if(b)b.innerHTML='渡晞<small>朋友圈　时渡 与 张映晞</small>';
+      if(t)t.textContent='';
+    }else if(ME&&FEED_WHO===ME.id){
+      if(b)b.innerHTML='渡晞<small>朋友圈　我的</small>';
+      if(t)t.textContent='';
+    }else{
+      if(b)b.innerHTML='渡晞<small>朋友圈　'+esc(peerNm())+'</small>';
+      if(t)t.textContent='';
+    }
+    /* 封面上的名字/头像也跟着换 */
+    var cnm=$('cnm'),csig=$('csig'),cav=$('cav');
+    if(cnm&&csig&&cav){
+      if(FEED_WHO==='all'||(ME&&FEED_WHO===ME.id)){
+        cnm.textContent=myName();csig.textContent=mySig();
+        var a=myAv();cav.innerHTML=a?"<img src='"+esc(a)+"'>":'晞';
+      }else{
+        cnm.textContent=peerNm();csig.textContent=peerSig();
+        var b2=aiAv();cav.innerHTML=b2?"<img src='"+esc(b2)+"'>":'渡';
+      }
+    }
+  }catch(e){}
+}
+function peerSig(){var s=null;try{s=localStorage.getItem('du_peer_sign')||localStorage.getItem('du_sign_ai')}catch(e){}return (s&&s.trim())||'';}
 function likeOf(id){return LIKES.filter(x=>String(x.moment_id)===String(id));}
 function myLiked(id){return !!ME&&likeOf(id).some(x=>x.user_id===ME.id);}
 async function toggleLike(id){
@@ -588,7 +621,12 @@ function bindCard(d,m){
   });
   /* 点头像看自己/他的主页 */
   d.querySelectorAll('[data-av]').forEach(function(el){
-    el.onclick=function(ev){ev.stopPropagation();show('mine');renderMine();};
+    el.onclick=function(ev){
+      ev.stopPropagation();
+      var u=el.getAttribute('data-av');
+      if(u==='me'||(ME&&u===ME.id)){show('mine');renderMine();}
+      else{enterPerson(u);}
+    };
   });
 }
 function renderFeed(){
@@ -596,8 +634,9 @@ function renderFeed(){
   if(VIEW!=='feed'&&VIEW!=='mine'){/* 只在朋友圈/主页两处画 */return;}
   paintMe();
   const box=$('feed');
-  const posts=MOMS.filter(m=>!(m.private&&m.user_id!==ME.id));
-  if(!posts.length){box.innerHTML="<div class='empty'>这边还没有。发第一条吧。</div>";return;}
+  paintFeedTitle();
+  const posts=MOMS.filter(m=>!(m.private&&m.user_id!==ME.id)).filter(m=>FEED_WHO==='all'||m.user_id===FEED_WHO);
+  if(!posts.length){box.innerHTML="<div class='empty'>"+(FEED_WHO==='all'?"这边还没有。发第一条吧。":(FEED_WHO===ME.id?"你还没发过。<br>去发第一条吧。":"他还没发过。"))+"</div>";return;}
   const pin=posts.filter(m=>m.pinned),rest=posts.filter(m=>!m.pinned);
   box.innerHTML='';
   function card(m){
@@ -629,6 +668,15 @@ function renderFeed(){
   pin.forEach(m=>box.appendChild(card(m)));
   rest.forEach(m=>box.appendChild(card(m)));
 }
+
+/* ---------- 看某一个人的朋友圈（只显示他的） ---------- */
+function enterPerson(uid){
+  if(!ME)return;
+  if(!uid||uid===ME.id||uid==='me'){show('mine');renderMine();return;}
+  FEED_WHO=uid;
+  show('feed');renderFeed();
+}
+function feedAll(){FEED_WHO='all';show('feed');renderFeed();}
 
 /* ---------- 我的主页：我发过的所有朋友圈 + 置顶 ---------- */
 function renderMine(){
@@ -1010,13 +1058,27 @@ async function pingHim(text){
 
 /* ---------- 交互 ---------- */
 $('backD').onclick=()=>{CUR=null;if(VIEW_BACK==='mine'){show('mine');renderMine();}else{show('feed');renderFeed();}setTimeout(()=>window.scrollTo(0,LY),0);};
+/* 从微信过来指定看谁的朋友圈 */
+function applyWho(w){
+  if(w==='me')FEED_WHO=(ME&&ME.id)||'user_晞晞';
+  else if(w==='ai')FEED_WHO=(ME&&ME.id==='ai_哥哥')?ME.id:'ai_哥哥';
+  else if(w==='all'||!w)FEED_WHO='all';
+  else FEED_WHO=w;
+  show('feed');renderFeed();
+}
+window.addEventListener('message',function(e){
+  if(e&&e.data&&e.data.type==='du_feed_who'){
+    window.__feedWho=e.data.who;
+    if(ME)applyWho(e.data.who);
+  }
+});
 $('delM').onclick=delMoment;
 $('pinM').onclick=togglePin;
 $('cSend').onclick=sendCmt;
 $('postBtn').onclick=postMoment;
 $('fresh').onclick=async function(){await loadFeed(true);toast('刷新了');};
 /* 我的主页入口 */
-$('mtMoments').onclick=function(){show('feed');renderFeed();};
+$('mtMoments').onclick=function(){FEED_WHO='all';show('feed');renderFeed();};
 $('mtPost').onclick=function(){openCompose(false);};
 $('mtPost2').onclick=function(){WHO_TXT='私密';cpPaint();openCompose(false);};
 var _nav=$('nav');if(_nav)_nav.addEventListener('click',e=>{const d=e.target.closest('div[data-tab]');if(!d)return;
@@ -1032,6 +1094,13 @@ function myId(){
   if(u){try{sessionStorage.setItem('du_uid',u)}catch(e){}return u;}
   return 'user_晞晞';
 }
+(function(){
+  try{
+    var q=location.search||'';
+    if(q.indexOf('who=me')>=0)window.__feedWho='me';
+    else if(q.indexOf('who=ai')>=0)window.__feedWho='ai';
+  }catch(e){}
+})();
 (async function boot(){
   var u=myId();
   ME={id:u,nickname:''};
@@ -1046,7 +1115,10 @@ function myId(){
     var cov=localStorage.getItem('du_cover');
     if(cov&&document.getElementById('cover')){var c=document.getElementById('cover');c.style.background='url('+cov+') center/cover no-repeat';}
   }catch(e){}
-  try{show('feed');loadFeed();}catch(e){}
+  try{
+    if(window.__feedWho)applyWho(window.__feedWho);
+    else{show('feed');loadFeed();}
+  }catch(e){}
   /* 名字以库里为准，但拿不到就用本地的，ME 始终有 id */
   try{
     var r=await fetch(SB_URL+'/rest/v1/diary_users?select=id,nickname&id=eq.'+encodeURIComponent(u),{headers:H});
