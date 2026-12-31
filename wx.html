@@ -680,6 +680,13 @@ window.addEventListener('message',function(e){
   }catch(e){}
 })();
 
+/* 离开页面时把自己收干净（iOS 有时会把旧的 fixed 层留在屏幕上）*/
+window.addEventListener('pagehide',function(){try{document.body.style.visibility='hidden';}catch(e){}});
+window.addEventListener('pageshow',function(){try{document.body.style.visibility='visible';}catch(e){}});
+document.addEventListener('visibilitychange',function(){
+  try{ document.body.style.visibility=document.hidden?'hidden':'visible'; }catch(e){}
+});
+
 /* ---- 启动 ---- */
 (function(){
   var u=null;try{u=sessionStorage.getItem('du_uid')}catch(e){}
