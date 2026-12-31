@@ -1174,6 +1174,8 @@ async function pullRefresh(){
   var neu=false;
   try{neu=await checkNewVersion();}catch(e){}
   if(neu){
+    /* 先通知外面那一层（微信外壳）也换新版——底栏在那里，不换就是两条 */
+    try{ if(window.parent&&window.parent!==window) window.parent.postMessage({type:'du_need_reload'},'*'); }catch(e){}
     try{location.replace(location.pathname+'?u='+Date.now());return;}catch(e){}
   }
 }
