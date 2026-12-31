@@ -153,11 +153,28 @@ header .brand small{color:#9a9a9a}
 .cbar textarea{flex:1;min-height:34px;max-height:100px;border:1px solid #e6e6e6;border-radius:10px;padding:7px 10px;font-size:13px;font-family:inherit;outline:none;resize:none;background:#fafafa;color:#333;line-height:1.5}
 .cbar button{height:34px;padding:0 12px;border:none;border-radius:9px;background:#07c160;color:#fff;font-size:13px;font-family:inherit;flex-shrink:0}
 .cmtline{font-size:13px;line-height:1.85;color:#4b5563;padding:4px 0;background:none;border-radius:0;margin-top:2px}
-.lkline{display:flex;align-items:center;gap:6px}
-.lkav{width:22px;height:22px;border-radius:50%;overflow:hidden;background:#dfe3e4;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
-.lkav img{width:100%;height:100%;object-fit:cover;display:block}
 .cmtline b{color:#2f6f9f;font-weight:500}
-.cmtblock{padding-left:2px}
+/* ---- 一整块浅灰卡片：上面点赞头像，下面评论 ---- */
+.cmtblock{margin-top:10px;background:#f7f8f9;border-radius:10px;overflow:hidden}
+.cmtblock .cb-in{display:flex;gap:10px;padding:10px 12px;align-items:flex-start}
+.cmtblock .cb-ic{width:20px;flex-shrink:0;text-align:center;font-size:15px;color:#5d6b7a;line-height:22px}
+.cmtblock .cb-ic.like{color:#7a8794}
+.cmtblock .cb-body{flex:1;min-width:0}
+.lkav{width:34px;height:34px;border-radius:6px;overflow:hidden;background:#dfe3e4;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-right:6px}
+.lkav img{width:100%;height:100%;object-fit:cover;display:block}
+.cb-avs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.cb-line{height:1px;background:#eceef0}
+/* 单条评论 */
+.cbc{display:flex;gap:10px;padding:10px 12px;align-items:flex-start}
+.cbc+.cbc{border-top:1px solid #eceef0}
+.cbc .av2{width:38px;height:38px;border-radius:6px;overflow:hidden;background:#dfe3e4;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.cbc .av2 img{width:100%;height:100%;object-fit:cover;display:block}
+.cbc .bd{flex:1;min-width:0}
+.cbc .hd{display:flex;align-items:baseline;gap:8px}
+.cbc .nm{font-size:13.5px;color:#2f6f9f;font-weight:500}
+.cbc .tm{margin-left:auto;font-size:11.5px;color:#a3abb3;flex-shrink:0}
+.cbc .tx{font-size:14px;color:#222;line-height:1.75;margin-top:2px;white-space:pre-wrap;word-break:break-word}
+.cbc .delx{font-size:11.5px;color:#c8a2b3;margin-left:8px}
 /* 我的主页 */
 #mine{background:#fff;min-height:100%}
 .mtop{background:linear-gradient(160deg,#f7f7f8,#eef0f1);padding:14px 16px 18px;display:flex;align-items:flex-end;justify-content:flex-end;gap:12px;min-height:150px;background-size:cover;background-position:center}
@@ -536,17 +553,49 @@ async function toggleLike(id){
   }catch(e){toast('没点成：'+e.message);}
 }
 /* 点赞那一条：谁赞了 */
-function likesLine(id){
+function avOf(uid){
+  var a=null;
+  try{ a=localStorage.getItem((ME&&uid===ME.id)?'du_av_me':'du_av_ai'); }catch(e){}
+  return a||'';
+}
+function likesBox(id){
   var L=likeOf(id);if(!L.length)return '';
   var avh='';
   L.forEach(function(x){
-    var a=null;
-    try{ a=localStorage.getItem((ME&&x.user_id===ME.id)?'du_av_me':'du_av_ai'); }catch(e){}
-    var nm=who(x.user_id);
+    var a=avOf(x.user_id),nm=who(x.user_id);
     avh += a?("<span class='lkav'><img src='"+esc(a)+"'></span>")
             :("<span class='lkav'>"+esc(nm.slice(0,1))+"</span>");
   });
-  return "<div class='cmtline lkline'>♡ "+avh+"</div>";
+  return "<div class='cb-in'><span class='cb-ic like'>♡</span><div class='cb-body'><div class='cb-avs'>"+avh+"</div></div></div>";
+}
+/* 一条评论 */
+function cmtBox(c){
+  var mine=ME&&c.user_id===ME.id;
+  var a=avOf(c.user_id),nm=who(c.user_id);
+  var avh=a?"<img src='"+esc(a)+"'>":esc(nm.slice(0,1));
+  var to=cmtTo(c);
+  var label=to?("回复 "+esc(to)):'';
+  return "<div class='cbc' data-reply='"+esc(nm)+"' data-rid='"+esc(c.id)+"'>"
+    +"<div class='av2'>"+avh+"</div>"
+    +"<div class='bd'>"
+      +"<div class='hd'><span class='nm'>"+esc(nm)+(label?" <span style='color:#9aa1a5;font-weight:400'>"+label+"</span>":'')+"</span>"
+      +"<span class='tm'>"+esc(fmt(c.created_at))+"</span></div>"
+      +"<div class='tx'>"+esc(c.content)+"</div>"
+    +"</div></div>";
+}
+/* 整个灰卡片：点赞一行 + 评论若干 */
+function cmtCard(id,limit){
+  var L=CMTS.filter(c=>String(c.moment_id)===String(id));
+  var lk=likesBox(id);
+  if(!lk&&!L.length)return '';
+  var show=L.slice(-(limit||5));
+  var h='<div class="cmtblock">';
+  if(lk)h+=lk;
+  if(lk&&L.length)h+='<div class="cb-line"></div>';
+  show.forEach(function(c){h+=cmtBox(c);});
+  if(L.length>(limit||5))h+="<div class='cbc' style='justify-content:center;color:#9aa1a5;font-size:12px'>共 "+L.length+" 条</div>";
+  h+='</div>';
+  return h;
 }
 /* 评论行（列表里直接显示，不用点进去） */
 function cmtTo(c){return (c.meta&&c.meta&&c.meta.reply_to)||'';}
@@ -618,7 +667,7 @@ function cmtBarHTML(m){
 /* 内容下面的一整块，顺序固定：操作行 → 谁赞了 → 评论 → 输入框 */
 function footHTML(m){
   return actRowHTML(m)
-    +"<div class='cmtblock'>"+likesLine(m.id)+cmtsLine(m.id)+"</div>"
+    +cmtCard(m.id)
     +cmtBarHTML(m);
 }
 var REPLY_TO='';   /* 正在回复谁（名字），空 = 单纯评论 */
@@ -810,10 +859,19 @@ function renderCmtBox(m){
       +"<span class='lb act"+(on?' on':'')+"' id='dLike'>"+(on?'❤️':'♡')+" <span>"+lk+"</span></span>"
       +"<span class='act' id='dCmtTip'>💬 "+L.length+"</span>"
     +"</div>"
-    +"<div class='cmtblock'>"+likesLine(m.id)
-    +L.map(c=>"<div class='cmtline' data-reply='"+esc(who(c.user_id))+"'><b>"+cmtLabel(c)+"</b>"+esc(c.content)
-        +(c.user_id===ME.id?" <span style='float:right;color:#c9a8b6' data-delcmt='"+esc(c.id)+"'>删</span>":'')+"</div>").join('')
-    +(L.length?'':'<div class="hyphen" style="margin-top:6px">还没有人回应。</div>')+"</div>";
+    +(L.length||lk?"<div class='cmtblock'>"+likesBox(m.id)
+      +(L.length?'<div class="cb-line"></div>':'')
+      +L.map(function(c){
+          return "<div class='cbc' data-reply='"+esc(who(c.user_id))+"'><div class='av2'>"
+            +(avOf(c.user_id)?"<img src='"+esc(avOf(c.user_id))+"'>":esc(who(c.user_id).slice(0,1)))
+            +"</div><div class='bd'><div class='hd'><span class='nm'>"+esc(who(c.user_id))
+            +(cmtTo(c)?" <span style='color:#9aa1a5;font-weight:400'>回复 "+esc(cmtTo(c))+"</span>":'')
+            +"</span><span class='tm'>"+esc(fmt(c.created_at))+"</span></div>"
+            +"<div class='tx'>"+esc(c.content)
+            +(c.user_id===ME.id?"<span class='delx' data-delcmt='"+esc(c.id)+"' style='float:right'>删</span>":'')
+            +"</div></div></div>";
+        }).join('')+"</div>"
+      :'<div class="hyphen" style="margin-top:6px">还没有人回应。</div>');
   var dl=$('dLike');if(dl)dl.onclick=function(){toggleLike(m.id);};
   box.querySelectorAll('[data-delcmt]').forEach(function(el){
     el.onclick=function(ev){ev.stopPropagation();delCmt({id:el.getAttribute('data-delcmt')});};
