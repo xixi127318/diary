@@ -129,14 +129,14 @@ input.amt{width:100%;border:1px solid #e3e3e3;border-radius:9px;padding:11px 12p
 <header id="hdr"><span class="hbk" id="hbk">‹</span><div class="hwho" id="hwho"><div class="hav" id="hav">渡</div><b id="hname">哥哥</b></div><b id="ttl">通讯录</b><span class="dot" id="dot">⋯</span></header>
 
 <main>
-  <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=34"></iframe></section>
+  <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=35"></iframe></section>
 
   <section class="view pad" id="v1">
     <div class="group" id="ctList"></div>
     <div class="sh-s" style="padding:6px 18px;color:#9aa6ac;font-size:11.5px;line-height:1.9">点哥哥就进聊天。<br>别的人点一下，只能看看。</div>
   </section>
 
-  <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=34"></iframe></section>
+  <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=35"></iframe></section>
 
   <section class="view pad" id="v3">
     <div class="prof" id="prof">
@@ -642,7 +642,7 @@ $('setUpd').onclick=async function(){
 };
 $('setHome').onclick=function(){location.href='index.html';};
 
-/* 万一有页面里出现了两条底部导航，只留一条 */
+/* 万一页面里出现了两条底部导航，只留一条（一直盯着，随时修正） */
 (function(){
   function dedupe(){
     var bars=document.querySelectorAll('nav.tabbar, .tabbar');
@@ -650,6 +650,34 @@ $('setHome').onclick=function(){location.href='index.html';};
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dedupe);else dedupe();
   setTimeout(dedupe,300);setTimeout(dedupe,1200);
+  try{
+    var mo=new MutationObserver(function(){dedupe();});
+    if(document.body)mo.observe(document.body,{childList:true,subtree:true});
+    else document.addEventListener('DOMContentLoaded',function(){mo.observe(document.body,{childList:true,subtree:true});});
+  }catch(e){}
+})();
+
+/* 内层（朋友圈）发现新版，会喊外面这一层一起换 —— 底栏在这儿 */
+window.addEventListener('message',function(e){
+  if(e&&e.data&&e.data.type==='du_need_reload'){
+    try{ location.replace(location.pathname+'?u='+Date.now()); }catch(err){}
+  }
+});
+/* 一进微信就自己看一眼有没有新版，有就换（只换一次，防循环） */
+(function(){
+  try{
+    fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+      var m=/CACHE\s*=\s*"([^"]+)"/.exec(t); if(!m) return;
+      var latest=m[1], seen=null;
+      try{seen=localStorage.getItem('du_sw_seen');}catch(e){}
+      if(seen&&seen!==latest){
+        try{localStorage.setItem('du_sw_seen',latest);}catch(e){}
+        location.replace(location.pathname+'?u='+Date.now());
+      }else if(!seen){
+        try{localStorage.setItem('du_sw_seen',latest);}catch(e){}
+      }
+    }).catch(function(){});
+  }catch(e){}
 })();
 
 /* ---- 启动 ---- */
