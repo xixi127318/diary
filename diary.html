@@ -330,15 +330,24 @@ function enter(){
 
 /* ================= 列表 ================= */
 /* [FIX-4] render / load 里 ALL、CMTS 全部 Array.isArray 兜底 */
+function fromMem(r){
+  var m=r.meta||{};
+  return {id:r.ref_id||r.id,user_id:r.user_id,title:r.title,content:r.content,created_at:r.created_at,
+    weather:m.weather,mood:m.mood,tags:m.tags,private:m.private};
+}
+function cmtFromMem(r){
+  var m=r.meta||{};
+  return {id:r.ref_id||r.id,entry_id:m.entry_id||r.entry_id,user_id:r.user_id,content:r.content,created_at:r.created_at};
+}
 async function load(){
   $('list').innerHTML='<div class="empty">翻着……</div>';
   try{
     const res=await Promise.all([
-      sb('/rest/v1/diary_entries?select=id,user_id,title,content,weather,mood,created_at,private&order=created_at.desc&limit=300'),
-      sb('/rest/v1/diary_comments?select=id,entry_id,user_id,content,created_at&order=created_at.asc&limit=1000')
+      sb('/rest/v1/memory_entries?select=*&kind=eq.diary&order=created_at.desc&limit=300'),
+      sb('/rest/v1/memory_entries?select=*&kind=eq.diary_comment&order=created_at.asc&limit=1000')
     ]);
-    ALL=Array.isArray(res[0])?res[0]:[];
-    CMTS=Array.isArray(res[1])?res[1]:[];
+    ALL=Array.isArray(res[0])?res[0].map(fromMem):[];
+    CMTS=Array.isArray(res[1])?res[1].map(cmtFromMem):[];
     render();
   }catch(e){
     console.error(e);
@@ -435,12 +444,13 @@ async function sendCmt(){
   if(b.disabled)return;
   b.disabled=true;
   try{
-    const row=await sb('/rest/v1/diary_comments',{
+    const row=await sb('/rest/v1/memory_entries',{
       method:'POST',
       headers:Object.assign({},H,{'Prefer':'return=representation'}),
-      body:JSON.stringify({entry_id:CUR.id,user_id:ME.id,content:v})
+      body:JSON.stringify({kind:'diary_comment',user_id:ME.id,content:v,meta:{entry_id:CUR.id}})
     });
-    const r=Array.isArray(row)?row[0]:row;
+    const r0=Array.isArray(row)?row[0]:row;
+    const r=r0?{id:r0.id,entry_id:CUR.id,user_id:ME.id,content:v,created_at:r0.created_at}:null;
     if(r&&r.id){CMTS.push(r);}
     else{CMTS.push({id:'tmp-'+Date.now(),entry_id:CUR.id,user_id:ME.id,content:v,created_at:new Date().toISOString()});}
     $('cInput').value='';
@@ -460,7 +470,7 @@ async function delCmt(c){
   CMTS=CMTS.filter(x=>x.id!==c.id);
   renderCmts();
   try{
-    await sb('/rest/v1/diary_comments?id=eq.'+encodeURIComponent(c.id),{method:'DELETE',headers:H});
+    await sb('/rest/v1/memory_entries?id=eq.'+encodeURIComponent(c.id),{method:'DELETE',headers:H});
     toast('删了');
   }catch(e){
     CMTS=backup;
@@ -474,11 +484,11 @@ async function delEntry(it){
   if(!confirm('这篇要删掉吗？删了就找不回来了。'))return;
   try{
     try{
-      await sb('/rest/v1/diary_comments?entry_id=eq.'+encodeURIComponent(it.id),{method:'DELETE',headers:H});
+      await sb('/rest/v1/memory_entries?kind=eq.diary_comment&meta->>entry_id=eq.'+encodeURIComponent(it.id),{method:'DELETE',headers:H});
     }catch(e){
-      console.warn('删评论失败（可能没有 delete 权限），继续删正文',e);
+      console.warn('删评论失败，继续删正文',e);
     }
-    await sb('/rest/v1/diary_entries?id=eq.'+encodeURIComponent(it.id),{method:'DELETE',headers:H});
+    await sb('/rest/v1/memory_entries?id=eq.'+encodeURIComponent(it.id),{method:'DELETE',headers:H});
     ALL=ALL.filter(x=>x.id!==it.id);
     CMTS=CMTS.filter(c=>c.entry_id!==it.id);
     CUR=null;
@@ -501,10 +511,10 @@ async function send(){
   const old=btn.textContent;
   btn.textContent='写着……';
   try{
-    await sb('/rest/v1/diary_entries',{
+    await sb('/rest/v1/memory_entries',{
       method:'POST',
       headers:Object.assign({},H,{'Prefer':'return=minimal'}),
-      body:JSON.stringify({user_id:ME.id,title:t,content:body})
+      body:JSON.stringify({kind:'diary',user_id:ME.id,title:t,content:body})
     });
     $('cTitle').value='';
     $('cBody').value='';
