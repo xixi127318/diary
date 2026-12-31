@@ -128,14 +128,14 @@ input.amt{width:100%;border:1px solid #e3e3e3;border-radius:9px;padding:11px 12p
 <header id="hdr"><span class="hbk" id="hbk">‹</span><div class="hwho" id="hwho"><div class="hav" id="hav">渡</div><b id="hname">哥哥</b></div><b id="ttl">通讯录</b><span class="dot" id="dot">⋯</span></header>
 
 <main>
-  <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=28"></iframe></section>
+  <section class="view full on" id="v0"><iframe id="f0" src="chat.html?embed=1&v=29"></iframe></section>
 
   <section class="view pad" id="v1">
     <div class="group" id="ctList"></div>
     <div class="sh-s" style="padding:6px 18px;color:#9aa6ac;font-size:11.5px;line-height:1.9">点哥哥就进聊天。<br>别的人点一下，只能看看。</div>
   </section>
 
-  <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=28"></iframe></section>
+  <section class="view full" id="v2"><iframe id="f2" data-src="%E6%9C%8B%E5%8F%8B%E5%9C%88.html?embed=1&v=29"></iframe></section>
 
   <section class="view pad" id="v3">
     <div class="prof" id="prof">
@@ -153,7 +153,8 @@ input.amt{width:100%;border:1px solid #e3e3e3;border-radius:9px;padding:11px 12p
     </div>
     <div class="group">
       <div class="cell" id="mFav"><span class="ico i2">藏</span>收藏<span class="arrow" style="margin-left:auto">›</span></div>
-      <div class="cell" id="mMoments"><span class="ico i3">圈</span>朋友圈<span class="arrow" style="margin-left:auto">›</span></div>
+      <div class="cell" id="mMoments"><span class="ico i3">圈</span>我的朋友圈<span class="arrow" style="margin-left:auto">›</span></div>
+      <div class="cell" id="mAllMoments"><span class="ico i4">圈</span>两个人的朋友圈<span class="arrow" style="margin-left:auto">›</span></div>
       <div class="cell" id="mWorks"><span class="ico i4">作</span>作品<span class="arrow" style="margin-left:auto">›</span></div>
       <div class="cell" id="mShop"><span class="ico i5">店</span>小店与卡包<span class="r" id="shopNote">[自己开的]</span><span class="arrow">›</span></div>
       <div class="cell" id="mSticker"><span class="ico i6">表</span>表情<span class="arrow" style="margin-left:auto">›</span></div>
@@ -216,6 +217,7 @@ input.amt{width:100%;border:1px solid #e3e3e3;border-radius:9px;padding:11px 12p
   <div class="info-row" id="iQr">我的二维码<span class="v">▦<span class="arrow">›</span></span></div>
   <div class="info-row" id="iPai">拍一拍<span class="v"><span id="iPaiV">oㅂo|| 肿么惹</span><span class="arrow">›</span></span></div>
   <div class="info-row" id="iSign">签名<span class="v"><span id="iSignV">感谢陪伴</span><span class="arrow">›</span></span></div>
+  <div class="info-row" id="iMyMoments">我的朋友圈<span class="v"><span class="arrow">›</span></span></div>
   <div class="info-row" id="iRing" style="margin-top:10px">来电铃声<span class="v">How Are U<span class="arrow">›</span></span></div>
   <div class="info-row" id="iAddr">我的地址<span class="v"><span class="arrow">›</span></span></div>
   <div class="info-row" id="iBean">微信豆<span class="v"><span id="iBeanV">—</span><span class="arrow">›</span></span></div>
@@ -366,7 +368,11 @@ function paintHead(){
   var box=$('hav');
   if(box)box.innerHTML=a?("<img src='"+esc(a)+"'>"):'渡';
 }
-document.querySelectorAll('.tabbar div').forEach(function(d){d.onclick=function(){tab(+d.dataset.i)};});
+document.querySelectorAll('.tabbar div').forEach(function(d){d.onclick=function(){
+  var i=+d.dataset.i;
+  if(i===2){openMoments('all');return;}
+  tab(i);
+};});
 $('hbk').onclick=function(){tab(1);};
 $('hwho').onclick=function(){openProfile();};
 $('hav').onclick=function(){openProfile();};
@@ -411,6 +417,23 @@ function paintCT(){
   });
 }
 
+/* ---- 打开朋友圈：可以指定看谁 ---- */
+function openMoments(who){
+  try{$('profPage').classList.remove('on');}catch(e){}
+  try{$('info').classList.remove('on');}catch(e){}
+  tab(2);
+  var f=$('f2');
+  function send(w){
+    try{ if(f&&f.contentWindow)f.contentWindow.postMessage({type:'du_feed_who',who:w},'*'); }catch(e){}
+  }
+  if(LOADED['f2']){send(who);}
+  else{
+    f.src=f.dataset.src;LOADED['f2']=1;
+    f.onload=function(){send(who);};
+    setTimeout(function(){send(who);},1500);
+  }
+}
+
 /* ---- 哥哥的资料页（点头像／点名字进来的就是这一页） ---- */
 var PROFILE_MOMS=[];
 function openProfile(){
@@ -430,7 +453,7 @@ function openProfile(){
     +"<div class='pf-btn' id='pfMsg'>发消息</div>";
   $('profPage').classList.add('on');
   $('profBack').onclick=function(){ $('profPage').classList.remove('on'); };
-  $('pfMoments').onclick=function(){ $('profPage').classList.remove('on'); tab(2); };
+  $('pfMoments').onclick=function(){ openMoments('ai'); };
   $('pfMsg').onclick=function(){ $('profPage').classList.remove('on'); tab(0); };
   $('pfNote').onclick=function(){
     var v=prompt('备注叫什么',n);if(v===null)return;
@@ -442,7 +465,7 @@ function openProfile(){
   $('pfArea').onclick=function(){var v=prompt('地区',ls('du_peer_area','在你这边'));if(v===null)return;lsSet('du_peer_area',v.trim());openProfile();};
   /* 朋友圈九宫格：拉最近的几条，谁的都放 */
   $('pfGrid').innerHTML="<span style='color:#b0b7bb;font-size:11px'>翻着…</span>";
-  fetch(SB_URL+'/rest/v1/memory_entries?select=content,images&kind=eq.moment&order=created_at.desc&limit=4',{headers:H})
+  fetch(SB_URL+'/rest/v1/memory_entries?select=content,images&kind=eq.moment&user_id=eq.ai_%E5%93%A5%E5%93%A5&order=created_at.desc&limit=4',{headers:H})
     .then(function(r){return r.json();})
     .then(function(list){
       if(!Array.isArray(list)||!list.length){$('pfGrid').innerHTML="<span style='color:#b0b7bb;font-size:11px'>还没有</span>";return;}
@@ -538,6 +561,7 @@ $('iName').onclick=function(){edit('名字','别人看到的就是这个','du_ni
 $('iWxid').onclick=function(){edit('微信号','','du_wxid','duxi0318');};
 $('iPai').onclick=function(){edit('拍一拍','','du_paiti','oㅂo|| 肿么惹');};
 $('iSign').onclick=function(){edit('签名','会显示在朋友圈头像下面','du_sign','感谢陪伴');};
+$('iMyMoments').onclick=function(){openMoments('me');};
 $('iSex').onclick=function(){toast('这个不改')};
 $('iArea').onclick=function(){toast('河北 邢台 · 你在的地方')};
 $('iPhone').onclick=function(){toast('这个也不用改')};
@@ -596,7 +620,8 @@ $('balNo').onclick=function(){sheetOff('sheetBal')};
 $('balYes').onclick=function(){var v=$('balIn').value;if(v==='')return;setBal(v);sheetOff('sheetBal');toast('改好了');};
 $('mShop').onclick=openShop;
 /* ---- 发现 ---- */
-$('mMoments').onclick=function(){tab(2);};
+$('mMoments').onclick=function(){openMoments('me');};
+var _am=$('mAllMoments');if(_am)_am.onclick=function(){openMoments('all');};
 $('mFav').onclick=function(){toast('还没有收藏')};
 $('mWorks').onclick=function(){toast('作品还没做')};
 $('mSticker').onclick=function(){toast('表情包以后再说')};
