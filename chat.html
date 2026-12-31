@@ -51,7 +51,9 @@ textarea.sel{min-height:88px;resize:vertical;line-height:1.7}
 .toast.on{opacity:1}
 body.embed .back{display:none!important}
 body.embed footer{display:none}
-body.embed header{padding-left:12px}
+body.embed header{display:none!important}
+/* 自己画的顶栏藏了，留着消息区；外层 wx 的顶栏接待 */
+body.embed .banner{margin-top:0}
 .av.poked{animation:pk .42s cubic-bezier(.34,1.4,.64,1)}
 @keyframes pk{0%{transform:scale(1)}30%{transform:scale(1.22) rotate(-6deg)}60%{transform:scale(.96) rotate(4deg)}100%{transform:scale(1)}}
 
@@ -88,7 +90,7 @@ body.embed header{padding-left:12px}
     document.body.className+=' embed';
   }
   var css=document.createElement('style');
-  css.textContent='html.embed header .back,body.embed header .back{display:none!important;visibility:hidden!important;width:0!important;overflow:hidden!important;position:absolute!important;left:-9999px!important;}';
+  css.textContent='html.embed header,body.embed header{display:none!important;} html.embed header .back,body.embed header .back{display:none!important;}';
   document.head.appendChild(css);
   function fix(){
     if(!emb)return;
