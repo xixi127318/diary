@@ -255,10 +255,13 @@ async function load(){
   if(!ME||BUSY)return;
   BUSY=true;
   try{
-    var rows=await api('/rest/v1/chat_msgs?select=id,from_id,to_id,content,created_at&order=created_at.desc&limit=200');
+    var rows=await api('/rest/v1/memory_entries?select=id,user_id,content,created_at,meta&kind=eq.chat&order=created_at.desc&limit=200');
     if(!Array.isArray(rows))throw new Error('表读不出来');
     LOCAL=false;$('banner').style.display='none';
-    MSGS=rows.reverse();
+    MSGS=rows.reverse().map(function(r){
+      var m=r.meta||{};
+      return {id:r.id,from_id:m.from_id||r.user_id,to_id:m.to_id||'',content:r.content,created_at:r.created_at};
+    });
   }catch(e){
     LOCAL=true;
     $('banner').style.display='block';
@@ -274,8 +277,8 @@ async function push(m){
   MSGS.push(m);render();
   if(LOCAL){localPush(m);return;}
   try{
-    await api('/rest/v1/chat_msgs',{method:'POST',headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({from_id:m.from_id,to_id:m.to_id,content:m.content})});
+    await api('/rest/v1/memory_entries',{method:'POST',headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({kind:'chat',user_id:m.from_id,content:m.content,meta:{from_id:m.from_id,to_id:m.to_id}})});
   }catch(e){
     LOCAL=true;localPush(m);
     $('banner').style.display='block';$('banner').textContent='这条没存进库，先留在手机上了。';
@@ -394,7 +397,7 @@ $('iSearch').onclick=function(){
 $('iClear').onclick=async function(){
   if(!confirm('把聊天记录清空？'))return;
   try{
-    await api('/rest/v1/chat_msgs?or=(and(from_id.eq.'+encodeURIComponent(ME)+',to_id.eq.'+PEER+'),and(from_id.eq.'+PEER+',to_id.eq.'+encodeURIComponent(ME)+'))',{method:'DELETE',headers:{'Prefer':'return=minimal'}});
+    await api('/rest/v1/memory_entries?kind=eq.chat',{method:'DELETE',headers:{'Prefer':'return=minimal'}});
   }catch(e){}
   MSGS=[];render();toast('清完了');
 };
