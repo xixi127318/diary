@@ -215,6 +215,14 @@ header .brand small{color:#9a9a9a}
 #login{display:none!important}
 
 .mline{display:flex;gap:10px;align-items:flex-start}
+/* 下拉刷新 */
+#pull{position:fixed;left:0;right:0;top:0;height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;z-index:5;pointer-events:none;transition:height .12s}
+#pull .sp{width:22px;height:22px;margin-bottom:14px;border-radius:50%;border:2.5px solid rgba(0,0,0,.12);border-top-color:#07c160;opacity:0;transition:opacity .18s}
+#pull.on .sp{opacity:1}
+#pull.spin .sp{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#pull .hint{position:absolute;bottom:10px;font-size:11px;color:#9aa6ac;font-family:-apple-system,sans-serif}
+#feed{transition:transform .16s}
 .mcol{flex:1;min-width:0}
 .pav{width:40px;height:40px;border-radius:6px;background:#dfe3e4;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;overflow:hidden;cursor:pointer}
 .pav img{width:100%;height:100%;object-fit:cover;display:block}
@@ -223,6 +231,7 @@ header .brand small{color:#9a9a9a}
 </head>
 <body>
 <script>if(location.search.indexOf('embed')>=0)document.body.classList.add('embed');</script>
+<div id="pull"><span class="hint" id="pullHint">下拉刷新</span><div class="sp"></div></div>
 <div class="wrap">
   <header id="hdr" style="display:none">
     <div class="toprow">
@@ -1077,6 +1086,99 @@ $('pinM').onclick=togglePin;
 $('cSend').onclick=sendCmt;
 $('postBtn').onclick=postMoment;
 $('fresh').onclick=async function(){await loadFeed(true);toast('刷新了');};
+
+/* 看看有没有新版：sw.js 里的 CACHE 名变了就说明我推了新代码 */
+async function checkNewVersion(){
+  try{
+    if(!('caches' in window))return false;
+    var r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)return false;
+    var t=await r.text();
+    var m=/CACHE\s*=\s*"([^"]+)"/.exec(t);
+    if(!m)return false;
+    var latest=m[1];
+    var ks=await caches.keys();
+    var cur=ks.filter(function(k){return k.indexOf('duxi-')===0;})[0];
+    if(cur&&cur!==latest){
+      try{var rs=await navigator.serviceWorker.getRegistrations();rs.forEach(function(x){try{x.update()}catch(e){}});}catch(e){}
+      await Promise.all(ks.map(function(k){return caches.delete(k);}));
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+async function pullRefresh(){
+  var neu=false;
+  try{neu=await checkNewVersion();}catch(e){}
+  if(neu){
+    toast('有新版本，正在刷新…');
+    setTimeout(function(){try{location.reload();}catch(e){}},400);
+    return;
+  }
+  await loadFeed(true);
+}
+
+
+/* ---------- 下拉刷新（只在朋友圈这一层）---------- */
+(function(){
+  var pull=document.getElementById('pull'),hint=document.getElementById('pullHint'),feed=document.getElementById('feed');
+  if(!pull)return;
+  var sy=0,sx=0,drag=false,pulling=false,dist=0,TH=70,busy=false;
+  function atTop(){return (window.scrollY||document.documentElement.scrollTop||0)<=0;}
+  function setH(h,spin){pull.style.height=h+'px';pull.classList.toggle('on',h>4);pull.classList.toggle('spin',!!spin);}
+  function end(){
+    if(!pulling&&!drag)return;
+    if(dist>=TH&&!busy){
+      busy=true;setH(TH+10,true);hint&&(hint.textContent='松开刷新');
+      Promise.resolve().then(function(){return pullRefresh();}).catch(function(){}).then(function(){
+        setTimeout(function(){
+          setH(0,false);busy=false;dist=0;hint&&(hint.textContent='下拉刷新');
+          toast('刷新了');
+        },320);
+      });
+    }else{setH(0,false);dist=0;}
+    dragging(false);drag=false;pulling=false;
+  }
+  function dragging(on){window.__dragging=on;}
+  document.addEventListener('touchstart',function(e){
+    if(busy||e.touches.length!==1)return;
+    if(!atTop())return;
+    if(VIEW!=='feed')return;
+    sy=e.touches[0].clientY;sx=e.touches[0].clientX;drag=true;pulling=false;dist=0;
+  },{passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(!drag||busy)return;
+    if(e.touches.length!==1)return;
+    var dy=e.touches[0].clientY-sy, dx=e.touches[0].clientX-sx;
+    if(!pulling&&dy>8&&Math.abs(dy)>Math.abs(dx)*1.4){pulling=true;window.__dragging=true;}
+    if(!pulling)return;
+    dist=Math.min(110,dy*0.55);
+    if(dist>0){
+      e.preventDefault();
+      setH(dist,false);
+      hint&&(hint.textContent=dist>=TH?'松开刷新':'下拉刷新');
+      if(feed)feed.style.transform='translateY('+Math.min(dist*0.35,26)+'px)';
+    }
+  },{passive:false});
+  document.addEventListener('touchend',function(){
+    if(feed)feed.style.transform='';
+    if(pulling)end();else{drag=false;}
+  },{passive:true});
+  document.addEventListener('touchcancel',function(){
+    if(feed)feed.style.transform='';setH(0,false);drag=false;pulling=false;dist=0;
+  },{passive:true});
+  /* 电脑上/测试也能用 */
+  document.addEventListener('mousedown',function(e){if(VIEW==='feed'&&atTop()&&!busy){sy=e.clientY;sx=e.clientX;drag=true;pulling=false;dist=0;}});
+  document.addEventListener('mousemove',function(e){
+    if(!drag||busy)return;
+    var dy=e.clientY-sy;
+    if(!pulling&&dy>8&&atTop())pulling=true;
+    if(!pulling)return;
+    dist=Math.min(110,dy*0.55);setH(dist,false);
+    hint&&(hint.textContent=dist>=TH?'松开刷新':'下拉刷新');
+  });
+  document.addEventListener('mouseup',function(){if(pulling)end();else drag=false;});
+})();
 /* 我的主页入口 */
 $('mtMoments').onclick=function(){FEED_WHO='all';show('feed');renderFeed();};
 $('mtPost').onclick=function(){openCompose(false);};
